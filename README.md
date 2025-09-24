@@ -1,6 +1,4 @@
-CS346 Team 14 (Idea Pending)
-
-Future Team Project Concept
+CS346 Team 14 (Roam.io)
 
 Team 101-14
 
