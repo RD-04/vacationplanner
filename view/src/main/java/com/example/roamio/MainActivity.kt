@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.roamio.ui.theme.RoamioTheme
 
+// TODO: remove class. currently used to verify build
+import com.example.domain.HelloWorld
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,10 +35,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {
+    val tempHelloClass = HelloWorld()
+    Text(tempHelloClass.sayHello(), modifier = modifier)
+    /*
     Text(
         text = "Hello $name!",
         modifier = modifier
     )
+    */
 }
 
 @Preview(showBackground = true)

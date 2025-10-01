@@ -20,5 +20,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Roam.io"
-include(":app")
- 
+include(":view")
+include(":domain")
+include(":model")
