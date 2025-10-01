@@ -12,3 +12,6 @@ Our [team contract](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Team-
 Our [project proposal](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Project-Proposal)
 
 Our [meeting notes](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Meeting-Minutes)
+
+### Logs
+- [Tyler's Logs](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Tyler's-Logs)
