@@ -10,11 +10,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.Paragraph
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.roamio.ui.theme.RoamioTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement
 
-// TODO: remove class. currently used to verify build
-import com.example.domain.HelloWorld
+import com.example.domain.User
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,14 +38,29 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {
-    val tempHelloClass = HelloWorld()
-    Text(tempHelloClass.sayHello(), modifier = modifier)
-    /*
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-    */
+    Column(modifier = Modifier.padding(16.dp)) {
+        // TODO: move object instantiation to MVVM architecture
+        val user = User()
+        Text(user.sayHello(), modifier = modifier)
+
+        // TODO: un-hardcode login logic
+        val loginResult : Boolean = user.login("admin", "1234")
+
+        if (loginResult) {
+            Text("Logged in!", modifier = modifier)
+        } else {
+            Text("Failed to log in!", modifier = modifier)
+            return@Column
+        }
+
+        Column(modifier = Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("Displaying Trips:", modifier = modifier)
+            val userTrips = user.listTrips()
+            user.listTrips().forEach { trip ->
+                Text(trip)
+            }
+        }
+    }
 }
 
 @Preview(showBackground = true)
