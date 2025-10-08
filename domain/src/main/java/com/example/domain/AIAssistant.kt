@@ -12,6 +12,8 @@ class AIAssistant (private val openAIKey: String){
     private val model: LLModel = OpenAIModels.CostOptimized.GPT4_1Nano
 
     // throws exception if invalid API key
+    // TODO: change to have client made via dependency injection
+    // so we can mock LLM outputs
     init {
         client = OpenAILLMClient(apiKey = openAIKey)
         runBlocking {
@@ -29,6 +31,7 @@ class AIAssistant (private val openAIKey: String){
         try {
             val response = client.execute(prompt, model)
         } catch (e : Exception) {
+            println(e.message)
             return false;
         }
 
