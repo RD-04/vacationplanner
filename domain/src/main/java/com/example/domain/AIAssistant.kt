@@ -13,7 +13,7 @@ class AIAssistant (private val openAIKey: String){
 
     // throws exception if invalid API key
     // TODO: change to have client made via dependency injection
-    // so we can mock LLM outputs
+    // TODO: move API_KEY verification outside of constructor for easier mocking
     init {
         client = OpenAILLMClient(apiKey = openAIKey)
         runBlocking {
