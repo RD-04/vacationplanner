@@ -6,8 +6,8 @@ import java.util.UUID
 
 
 class Model {
-    private val events: MutableMap<UUID, Event> = mutableMapOf()
-    private val trips: MutableMap<UUID, Trip> = mutableMapOf()
+    val events: MutableMap<UUID, Event> = mutableMapOf()
+    val trips: MutableMap<UUID, Trip> = mutableMapOf()
 
     fun createTrip(name: String = "Default Trip", primaryUserId: UUID): Trip {
         val trip = Trip(name, primaryUserId)
