@@ -1,14 +1,17 @@
 package com.example.domain
 
+import java.util.UUID
+
 class User {
     val trips: MutableList<Trip> = mutableListOf()
+    val id: String = UUID.randomUUID().toString()
 
     fun sayHello(): String {
         return "Hello default user!"
     }
 
     fun createTrip(tripName: String = "Default Trip") {
-        trips.add(Trip(tripName, this))
+        this.trips.add(Trip(tripName, this.id))
     }
 
     // TODO: make dynamic based on model logic
@@ -28,7 +31,7 @@ class User {
     fun listTrips() : List<String> {
         val tripNames: MutableList<String> = mutableListOf()
 
-        for (trip in trips) {
+        for (trip in this.trips) {
             tripNames.add(trip.getTripName())
         }
 
