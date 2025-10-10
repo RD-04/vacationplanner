@@ -307,6 +307,324 @@ class Model {
             events[eventUuid]
         }
     }
+
+    fun deleteEvent(tripId: Int, eventId: UUID) {
+        // Validate trip exists
+        val trip = trips[tripId]
+        if (trip == null) {
+            throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        }
+        
+        // Validate event exists
+        val event = events[eventId]
+        if (event == null) {
+            throw IllegalArgumentException("Event with ID $eventId does not exist")
+        }
+        
+        // Validate event belongs to trip
+        if (!trip.events.contains(eventId)) {
+            throw IllegalArgumentException("Event with ID $eventId does not belong to trip $tripId")
+        }
+        
+        // Remove event from trip
+        val removedFromTrip = trip.removeEvent(eventId)
+        if (!removedFromTrip) {
+            throw IllegalArgumentException("Failed to remove event from trip")
+        }
+        
+        // Remove event from events map
+        val removedEvent = events.remove(eventId)
+        if (removedEvent == null) {
+            throw IllegalArgumentException("Failed to remove event from events map")
+        }
+    }
+    
+ 
+    fun modifyEvent(
+        tripId: Int,
+        eventId: UUID,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean,
+        eventSource: String,
+        additionalParams: Map<String, Any> = emptyMap()
+    ) {
+        // Validate trip exists
+        val trip = trips[tripId]
+        if (trip == null) {
+            throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        }
+        
+        // Validate event exists
+        val existingEvent = events[eventId]
+        if (existingEvent == null) {
+            throw IllegalArgumentException("Event with ID $eventId does not exist")
+        }
+        
+        // Validate event belongs to trip
+        if (!trip.events.contains(eventId)) {
+            throw IllegalArgumentException("Event with ID $eventId does not belong to trip $tripId")
+        }
+        
+        // Validate event source
+        if (eventSource !in listOf("confirmed", "suggestion", "AI-suggested")) {
+            throw IllegalArgumentException("Event source must be one of: confirmed, suggestion, AI-suggested")
+        }
+        
+        // Create new event based on existing event type
+        val modifiedEvent = when (existingEvent) {
+            is Accommodation -> modifyAccommodationEvent(
+                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+            )
+            is Transport -> modifyTransportEvent(
+                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+            )
+            is Activity -> modifyActivityEvent(
+                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+            )
+            is Food -> modifyFoodEvent(
+                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+            )
+            else -> throw IllegalArgumentException("Unknown event type")
+        }
+        
+        // Check for conflicts with other events in the trip (excluding the current event)
+        validateEventConflictsForModification(modifiedEvent, tripId, eventId)
+        
+        // Update event in events map
+        events[eventId] = modifiedEvent
+    }
+    
+    private fun modifyAccommodationEvent(
+        eventId: UUID,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean,
+        eventSource: String,
+        params: Map<String, Any>
+    ): Accommodation {
+        val checkInDate = params["checkInDate"] as? LocalDate
+        if (checkInDate == null) {
+            throw IllegalArgumentException("checkInDate is required for accommodation")
+        }
+        
+        val checkOutDate = params["checkOutDate"] as? LocalDate
+        if (checkOutDate == null) {
+            throw IllegalArgumentException("checkOutDate is required for accommodation")
+        }
+        
+        val checkInTime = params["checkInTime"] as? String ?: "15:00"
+        val checkOutTime = params["checkOutTime"] as? String ?: "11:00"
+        
+        return Accommodation(
+            eventId = eventId,
+            eventName = name,
+            eventDescription = description,
+            eventLocation = location,
+            eventCost = cost,
+            eventIsBooked = isBooked,
+            eventSource = eventSource,
+            checkInDate = checkInDate,
+            checkOutDate = checkOutDate,
+            checkInTime = checkInTime,
+            checkOutTime = checkOutTime
+        )
+    }
+    
+    private fun modifyTransportEvent(
+        eventId: UUID,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean,
+        eventSource: String,
+        params: Map<String, Any>
+    ): Transport {
+        val startDateTime = params["startDateTime"] as? LocalDateTime
+        if (startDateTime == null) {
+            throw IllegalArgumentException("startDateTime is required for transport")
+        }
+        
+        val endDateTime = params["endDateTime"] as? LocalDateTime
+        if (endDateTime == null) {
+            throw IllegalArgumentException("endDateTime is required for transport")
+        }
+        
+        val transportType = params["transportType"] as? String
+        if (transportType == null) {
+            throw IllegalArgumentException("transportType is required for transport")
+        }
+        
+        val departureLocation = params["departureLocation"] as? String
+        if (departureLocation == null) {
+            throw IllegalArgumentException("departureLocation is required for transport")
+        }
+        
+        val arrivalLocation = params["arrivalLocation"] as? String
+        if (arrivalLocation == null) {
+            throw IllegalArgumentException("arrivalLocation is required for transport")
+        }
+        
+        return Transport(
+            eventId = eventId,
+            eventName = name,
+            eventDescription = description,
+            eventLocation = location,
+            eventCost = cost,
+            eventIsBooked = isBooked,
+            eventSource = eventSource,
+            startDateTime = startDateTime,
+            endDateTime = endDateTime,
+            transportType = transportType,
+            departureLocation = departureLocation,
+            arrivalLocation = arrivalLocation
+        )
+    }
+    
+    private fun modifyActivityEvent(
+        eventId: UUID,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean,
+        eventSource: String,
+        params: Map<String, Any>
+    ): Activity {
+        val startDateTime = params["startDateTime"] as? LocalDateTime
+        if (startDateTime == null) {
+            throw IllegalArgumentException("startDateTime is required for activity")
+        }
+        
+        val endDateTime = params["endDateTime"] as? LocalDateTime
+        if (endDateTime == null) {
+            throw IllegalArgumentException("endDateTime is required for activity")
+        }
+        
+        val activityType = params["activityType"] as? String
+        if (activityType == null) {
+            throw IllegalArgumentException("activityType is required for activity")
+        }
+        
+        val requiresBooking = params["requiresBooking"] as? Boolean ?: true
+        val participants = params["participants"] as? List<UUID> ?: emptyList()
+        
+        return Activity(
+            eventId = eventId,
+            eventName = name,
+            eventDescription = description,
+            eventLocation = location,
+            eventCost = cost,
+            eventIsBooked = isBooked,
+            eventSource = eventSource,
+            startDateTime = startDateTime,
+            endDateTime = endDateTime,
+            activityType = activityType,
+            requiresBooking = requiresBooking,
+            participants = participants
+        )
+    }
+    
+    private fun modifyFoodEvent(
+        eventId: UUID,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean,
+        eventSource: String,
+        params: Map<String, Any>
+    ): Food {
+        val startDateTime = params["startDateTime"] as? LocalDateTime
+        if (startDateTime == null) {
+            throw IllegalArgumentException("startDateTime is required for food")
+        }
+        
+        val endDateTime = params["endDateTime"] as? LocalDateTime
+        if (endDateTime == null) {
+            throw IllegalArgumentException("endDateTime is required for food")
+        }
+        
+        val mealType = params["mealType"] as? String
+        if (mealType == null) {
+            throw IllegalArgumentException("mealType is required for food")
+        }
+        
+        return Food(
+            eventId = eventId,
+            eventName = name,
+            eventDescription = description,
+            eventLocation = location,
+            eventCost = cost,
+            eventIsBooked = isBooked,
+            eventSource = eventSource,
+            startDateTime = startDateTime,
+            endDateTime = endDateTime,
+            mealType = mealType
+        )
+    }
+    
+    private fun validateEventConflictsForModification(event: Event, tripId: Int, excludeEventId: UUID) {
+        val tripEvents = getEventsForTrip(tripId).filter { it.id != excludeEventId }
+        
+        when (event) {
+            is Accommodation -> {
+                // Check for accommodation conflicts (only one per night)
+                val conflictingAccommodation = tripEvents.filterIsInstance<Accommodation>()
+                    .any { existing ->
+                        existing.checkInDate == event.checkInDate || 
+                        existing.checkOutDate == event.checkOutDate ||
+                        (existing.checkInDate.isBefore(event.checkOutDate) && existing.checkOutDate.isAfter(event.checkInDate))
+                    }
+                
+                if (conflictingAccommodation) {
+                    throw IllegalArgumentException("Accommodation conflict: Only one accommodation per night allowed")
+                }
+            }
+            
+            is Transport, is Activity, is Food -> {
+                // Check for time conflicts with other timed events
+                val conflictingTimedEvent = tripEvents.filter { it is Transport || it is Activity || it is Food }
+                    .any { existing ->
+                        val existingStart = when (existing) {
+                            is Transport -> existing.startDateTime
+                            is Activity -> existing.startDateTime
+                            is Food -> existing.startDateTime
+                            else -> return@any false
+                        }
+                        val existingEnd = when (existing) {
+                            is Transport -> existing.endDateTime
+                            is Activity -> existing.endDateTime
+                            is Food -> existing.endDateTime
+                            else -> return@any false
+                        }
+                        val eventStart = when (event) {
+                            is Transport -> event.startDateTime
+                            is Activity -> event.startDateTime
+                            is Food -> event.startDateTime
+                            else -> return@any false
+                        }
+                        val eventEnd = when (event) {
+                            is Transport -> event.endDateTime
+                            is Activity -> event.endDateTime
+                            is Food -> event.endDateTime
+                            else -> return@any false
+                        }
+                        val overlap = (eventStart.isBefore(existingEnd) && eventEnd.isAfter(existingStart))
+                        overlap
+                    }
+                
+                if (conflictingTimedEvent) {
+                    throw IllegalArgumentException("Time conflict: Another event is scheduled at the same time")
+                }
+            }
+        }
+    }
     
     
 }
