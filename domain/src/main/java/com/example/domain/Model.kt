@@ -15,6 +15,18 @@ class Model {
         return trip
     }
 
+    fun deleteTrip(tripId: UUID): Boolean {
+        val trip = trips.remove(tripId) ?: return false
+        trip.events.forEach { eventId ->
+            deleteEvent(trip.id, eventId)
+        }
+        return true
+    }
+
+    fun updateTripName(tripId: UUID, newName: String): String {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        return trip.updateTripName(newName)
+    }
 
 
     fun addEvent(
