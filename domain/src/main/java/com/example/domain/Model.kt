@@ -7,11 +7,31 @@ import java.util.UUID
 
 class Model {
     private val events: MutableMap<UUID, Event> = mutableMapOf()
-    private val trips: MutableMap<Int, Trip> = mutableMapOf()
+    private val trips: MutableMap<UUID, Trip> = mutableMapOf()
+
+    fun createTrip(name: String = "Default Trip", primaryUserId: UUID): Trip {
+        val trip = Trip(name, primaryUserId)
+        trips[trip.id] = trip
+        return trip
+    }
+
+    fun deleteTrip(tripId: UUID): Boolean {
+        val trip = trips.remove(tripId) ?: return false
+        trip.events.forEach { eventId ->
+            deleteEvent(trip.id, eventId)
+        }
+        return true
+    }
+
+    fun updateTripName(tripId: UUID, newName: String): String {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        return trip.updateTripName(newName)
+    }
+
 
     fun addEvent(
         eventId: UUID,
-        tripId: Int,
+        tripId: UUID,
         type: String,
         eventSource: String,
         name: String,
@@ -236,7 +256,7 @@ class Model {
         )
     }
     
-    private fun validateEventConflicts(event: Event, tripId: Int) {
+    private fun validateEventConflicts(event: Event, tripId: UUID) {
         val tripEvents = getEventsForTrip(tripId)
         
         when (event) {
@@ -293,7 +313,7 @@ class Model {
         }
     }
     
-    private fun getEventsForTrip(tripId: Int): List<Event> {
+    private fun getEventsForTrip(tripId: UUID): List<Event> {
         val trip = trips[tripId] ?: return emptyList()
         return trip.events.mapNotNull { eventUuid ->
             events[eventUuid]
