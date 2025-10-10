@@ -7,15 +7,18 @@ class User {
         return "Hello default user!"
     }
 
+    fun createTrip(tripName: String = "Default Trip") {
+        trips.add(Trip(tripName, this))
+    }
+
     // TODO: make dynamic based on model logic
     fun login(username : String, password : String) : Boolean {
         if (username == "admin" && password == "1234") {
             // TODO: remove hard-coded default trip add
-            trips.add(Trip())
-            trips.add(Trip("Trip to MC"))
-            trips.add(Trip("Trip to M3"))
-            trips.add(Trip("Trip to DC"))
-
+            createTrip()
+            createTrip("Trip to MC")
+            createTrip("Trip to M3")
+            createTrip("Trip to DC")
             return true
         } else {
             return false
