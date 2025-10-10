@@ -6,7 +6,7 @@ package com.example.domain
  */
 class Model {
     private val events: MutableMap<Int, Event> = mutableMapOf()
-    
+    private val trips: MutableMap<Int, Trip> = mutableMapOf()
     /**
      * Add an event to the model
      * @param event The event to add
