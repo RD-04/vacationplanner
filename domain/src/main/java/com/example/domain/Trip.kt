@@ -1,11 +1,16 @@
 package com.example.domain
 
-class Trip (val name :String = "Default Trip", val primaryUserId: String){
+class Trip (var name :String = "Default Trip", val primaryUserId: String){
 
     var users: MutableList<String> = mutableListOf(primaryUserId)
 
     fun getTripName() : String {
-        return name
+        return this.name
+    }
+
+    fun updateTripName(newName: String): String {
+        this.name = newName
+        return this.name
     }
 
     fun addUser(userId: String): Boolean {
