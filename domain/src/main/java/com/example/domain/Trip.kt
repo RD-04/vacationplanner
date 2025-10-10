@@ -7,4 +7,22 @@ class Trip (val name :String = "Default Trip", val primaryUserId: String){
     fun getTripName() : String {
         return name
     }
+
+    fun addUser(userId: String): Boolean {
+        if (this.users.contains(userId)) {
+            return false
+        } else {
+            this.users.add(userId)
+            return true
+        }
+    }
+
+    fun removeUser(userId: String): Boolean {
+        if (this.users.contains(userId)) {
+            this.users.remove(userId)
+            return true
+        } else {
+            return false
+        }
+    }
 }
