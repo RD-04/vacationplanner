@@ -7,11 +7,19 @@ import java.util.UUID
 
 class Model {
     private val events: MutableMap<UUID, Event> = mutableMapOf()
-    private val trips: MutableMap<Int, Trip> = mutableMapOf()
+    private val trips: MutableMap<UUID, Trip> = mutableMapOf()
+
+    fun createTrip(name: String = "Default Trip", primaryUserId: UUID): Trip {
+        val trip = Trip(name, primaryUserId)
+        trips[trip.id] = trip
+        return trip
+    }
+
+
 
     fun addEvent(
         eventId: UUID,
-        tripId: Int,
+        tripId: UUID,
         type: String,
         eventSource: String,
         name: String,
@@ -236,7 +244,7 @@ class Model {
         )
     }
     
-    private fun validateEventConflicts(event: Event, tripId: Int) {
+    private fun validateEventConflicts(event: Event, tripId: UUID) {
         val tripEvents = getEventsForTrip(tripId)
         
         when (event) {
@@ -293,7 +301,7 @@ class Model {
         }
     }
     
-    private fun getEventsForTrip(tripId: Int): List<Event> {
+    private fun getEventsForTrip(tripId: UUID): List<Event> {
         val trip = trips[tripId] ?: return emptyList()
         return trip.events.mapNotNull { eventUuid ->
             events[eventUuid]
