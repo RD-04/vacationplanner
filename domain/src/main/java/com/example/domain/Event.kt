@@ -13,7 +13,7 @@ abstract class Event(
     val location: String,
     val cost: Double,
     val isBooked: Boolean = false,
-    val eventSource: String
+    val source: String
 ) {
     init {
         require(name.isNotBlank()) { "Event name cannot be blank" }
@@ -21,7 +21,7 @@ abstract class Event(
         require(location.isNotBlank()) { "Event location cannot be blank" }
         require(cost >= 0) { "Event cost cannot be negative" }
         require(cost <= 999999.99) { "Event cost cannot exceed 999,999.99" }
-        require(eventSource in listOf("confirmed", "suggestion", "AI-suggested")) { 
+        require(source in listOf("confirmed", "suggestion", "AI-suggested")) {
             "Event source must be one of: confirmed, suggestion, AI-suggested" 
         }
     }
@@ -56,7 +56,7 @@ data class Accommodation(
     location = eventLocation,
     cost = eventCost,
     isBooked = eventIsBooked,
-    eventSource = eventSource
+    source = eventSource
 ) {
     init {
         require(checkInDate.isBefore(checkOutDate)) { "Check-in date must be before check-out date" }
@@ -100,7 +100,7 @@ data class Transport(
     location = eventLocation,
     cost = eventCost,
     isBooked = eventIsBooked,
-    eventSource = eventSource
+    source = eventSource
 ) {
     init {
         require(startDateTime.isBefore(endDateTime)) { "Start date must be before end date" }
@@ -151,7 +151,7 @@ data class Activity(
     location = eventLocation,
     cost = eventCost,
     isBooked = eventIsBooked,
-    eventSource = eventSource
+    source = eventSource
 ) {
     init {
         require(startDateTime.isBefore(endDateTime)) { "Start date must be before end date" }
@@ -198,7 +198,7 @@ data class Food(
     location = eventLocation,
     cost = eventCost,
     isBooked = eventIsBooked,
-    eventSource = eventSource
+    source = eventSource
 ) {
     init {
         require(startDateTime.isBefore(endDateTime)) { "Start date must be before end date" }
