@@ -17,7 +17,7 @@ class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
         return this.name
     }
 
-    fun addUser(userId: UUID): Boolean {
+    fun addUserToTrip(userId: UUID): Boolean {
         if (this.users.contains(userId)) {
             return false
         } else {
@@ -26,7 +26,7 @@ class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
         }
     }
 
-    fun removeUser(userId: UUID): Boolean {
+    fun removeUserFromTrip(userId: UUID): Boolean {
         if (this.users.contains(userId)) {
             this.users.remove(userId)
             return true
@@ -35,11 +35,11 @@ class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
         }
     }
 
-    fun getUsers() {
-        // Get the users
+    fun getUserIds(): MutableList<UUID> {
+        return this.users
     }
 
-    fun addEvent(eventId: UUID): Boolean {
+    fun addEventToTrip(eventId: UUID): Boolean {
         if (this.events.contains(eventId)) {
             return false
         } else {
@@ -48,12 +48,16 @@ class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
         }
     }
 
-    fun removeEvent(eventId: UUID): Boolean {
+    fun removeEventFromTrip(eventId: UUID): Boolean {
         if (this.events.contains(eventId)) {
             this.events.remove(eventId)
             return true
         } else {
             return false
         }
+    }
+
+    fun getEventIds(): MutableList<UUID> {
+        return this.events
     }
 }
