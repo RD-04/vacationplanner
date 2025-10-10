@@ -1,21 +1,27 @@
 package com.example.domain
 
+import java.util.UUID
+
 class User {
     val trips: MutableList<Trip> = mutableListOf()
+    val id: UUID = UUID.randomUUID()
 
     fun sayHello(): String {
         return "Hello default user!"
+    }
+
+    fun createTrip(tripName: String = "Default Trip") {
+        this.trips.add(Trip(tripName, this.id))
     }
 
     // TODO: make dynamic based on model logic
     fun login(username : String, password : String) : Boolean {
         if (username == "admin" && password == "1234") {
             // TODO: remove hard-coded default trip add
-            trips.add(Trip())
-            trips.add(Trip("Trip to MC"))
-            trips.add(Trip("Trip to M3"))
-            trips.add(Trip("Trip to DC"))
-
+            createTrip()
+            createTrip("Trip to MC")
+            createTrip("Trip to M3")
+            createTrip("Trip to DC")
             return true
         } else {
             return false
@@ -25,7 +31,7 @@ class User {
     fun listTrips() : List<String> {
         val tripNames: MutableList<String> = mutableListOf()
 
-        for (trip in trips) {
+        for (trip in this.trips) {
             tripNames.add(trip.getTripName())
         }
 
