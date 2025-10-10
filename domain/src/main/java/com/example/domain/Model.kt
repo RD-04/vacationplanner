@@ -18,7 +18,7 @@ class Model {
     fun deleteTrip(tripId: UUID): Boolean {
         val trip = trips.remove(tripId) ?: return false
         trip.events.forEach { eventId ->
-            deleteEvent(trip.id, eventId)
+            deleteEvent(tripId, eventId)
         }
         return true
     }
@@ -320,7 +320,7 @@ class Model {
         }
     }
 
-    fun deleteEvent(tripId: Int, eventId: UUID) {
+    fun deleteEvent(tripId: UUID, eventId: UUID) {
         // Validate trip exists
         val trip = trips[tripId]
         if (trip == null) {
@@ -339,7 +339,7 @@ class Model {
         }
         
         // Remove event from trip
-        val removedFromTrip = trip.removeEvent(eventId)
+        val removedFromTrip = trip.removeEventFromTrip(eventId)
         if (!removedFromTrip) {
             throw IllegalArgumentException("Failed to remove event from trip")
         }
@@ -353,7 +353,7 @@ class Model {
     
  
     fun modifyEvent(
-        tripId: Int,
+        tripId: UUID,
         eventId: UUID,
         name: String,
         description: String,
@@ -581,7 +581,7 @@ class Model {
         )
     }
     
-    private fun validateEventConflictsForModification(event: Event, tripId: Int, excludeEventId: UUID) {
+    private fun validateEventConflictsForModification(event: Event, tripId: UUID, excludeEventId: UUID) {
         val tripEvents = getEventsForTrip(tripId).filter { it.id != excludeEventId }
         
         when (event) {
