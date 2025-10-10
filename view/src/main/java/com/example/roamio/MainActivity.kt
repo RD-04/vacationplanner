@@ -40,13 +40,15 @@ class MainActivity : ComponentActivity() {
 fun Greeting(name: String, modifier: Modifier = Modifier) {
     Column(modifier = Modifier.padding(16.dp)) {
         // TODO: move object instantiation to MVVM architecture
-        val user = User()
-        Text(user.sayHello(), modifier = modifier)
+
+        val user = User("admin", "1234")
+
+        print(user.loggedIn)
 
         // TODO: un-hardcode login logic
-        val loginResult : Boolean = user.login("admin", "1234")
+        Text(user.sayHello(), modifier = modifier)
 
-        if (loginResult) {
+        if (user.loggedIn) {
             Text("Logged in!", modifier = modifier)
         } else {
             Text("Failed to log in!", modifier = modifier)
@@ -59,6 +61,14 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
             user.listTrips().forEach { trip ->
                 Text(trip)
             }
+        }
+
+        user.logout()
+        if (!user.loggedIn) {
+            Text("Logged Out!", modifier = modifier)
+        } else {
+            Text("Failed to log out!", modifier = modifier)
+            return@Column
         }
     }
 }

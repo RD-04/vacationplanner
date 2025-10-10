@@ -4,24 +4,51 @@ import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 
 import com.example.domain.User
+import org.junit.jupiter.api.assertThrows
 
 internal class UserTest {
     @Test
     fun testLoginSuccess() {
         val username = "admin"
         val password = "1234"
-        val user = User()
+        val user = User(username, password)
 
-        assertTrue(user.login(username, password = password))
+        assertTrue(user.loggedIn)
     }
 
     @Test
     fun testLoginFail() {
         val username = "tyler"
         val password = "kowalski"
-        val user = User()
+        val user = User(username, password = password)
 
-        assertFalse(user.login(username, password = password))
+        assertFalse(user.loggedIn)
+    }
+
+    @Test
+    fun testLogoutSuccess() {
+        val username = "admin"
+        val password = "1234"
+        val user = User(username, password)
+
+        assertTrue(user.loggedIn)
+        user.logout()
+        assertFalse(user.loggedIn)
+    }
+
+    @Test
+    fun testLoginPersistence() {
+        val username = "admin"
+        val password = "123"
+        val user = User(username, password)
+
+        assertFalse(user.loggedIn)
+
+        val exception = assertThrows<Exception> {
+            user.sayHello()
+        }
+
+        assertEquals(exception.message, "User not logged in")
     }
 
     @Test
@@ -30,8 +57,7 @@ internal class UserTest {
 
         val username = "admin"
         val password = "1234"
-        val user = User() // default user
-        user.login(username, password)
+        val user = User(username, password) // default user
 
         val trips = user.listTrips()
 
