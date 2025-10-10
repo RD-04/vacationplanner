@@ -4,28 +4,11 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
-/**
- * Model class to manage a collection of events
- * Uses a map to store events by their ID for efficient lookup
- */
+
 class Model {
     private val events: MutableMap<UUID, Event> = mutableMapOf()
     private val trips: MutableMap<Int, Trip> = mutableMapOf()
 
-    /**
-     * Add an event to the model with comprehensive validation
-     * @param eventId The ID for the new event
-     * @param tripId The ID of the trip to add the event to
-     * @param type The type of event ("accommodation", "transport", "activity", "food")
-     * @param eventSource The source of the event ("confirmed", "suggestion", "AI-suggested")
-     * @param name Event name
-     * @param description Event description
-     * @param location Event location
-     * @param cost Event cost
-     * @param isBooked Whether the event is booked
-     * @param additionalParams Additional parameters specific to event type
-     * @throws IllegalArgumentException if validation fails
-     */
     fun addEvent(
         eventId: UUID,
         tripId: Int,
@@ -39,7 +22,10 @@ class Model {
         additionalParams: Map<String, Any> = emptyMap()
     ) {
         // Validate trip ID exists
-        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val trip = trips[tripId]
+        if (trip == null) {
+            throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        }
         
         // Validate event ID is not taken
         if (events.containsKey(eventId)) {
@@ -47,8 +33,8 @@ class Model {
         }
         
         // Validate event source
-        require(eventSource in listOf("confirmed", "suggestion", "AI-suggested")) {
-            "Event source must be one of: confirmed, suggestion, AI-suggested"
+        if (eventSource !in listOf("confirmed", "suggestion", "AI-suggested")) {
+            throw IllegalArgumentException("Event source must be one of: confirmed, suggestion, AI-suggested")
         }
         
         // Create event based on type
@@ -88,10 +74,16 @@ class Model {
         eventSource: String,
         params: Map<String, Any>
     ): Accommodation {
-        val checkInDate = params["checkInDate"] as? LocalDate 
-            ?: throw IllegalArgumentException("checkInDate is required for accommodation")
-        val checkOutDate = params["checkOutDate"] as? LocalDate 
-            ?: throw IllegalArgumentException("checkOutDate is required for accommodation")
+        val checkInDate = params["checkInDate"] as? LocalDate
+        if (checkInDate == null) {
+            throw IllegalArgumentException("checkInDate is required for accommodation")
+        }
+        
+        val checkOutDate = params["checkOutDate"] as? LocalDate
+        if (checkOutDate == null) {
+            throw IllegalArgumentException("checkOutDate is required for accommodation")
+        }
+        
         val checkInTime = params["checkInTime"] as? String ?: "15:00"
         val checkOutTime = params["checkOutTime"] as? String ?: "11:00"
         
@@ -120,16 +112,30 @@ class Model {
         eventSource: String,
         params: Map<String, Any>
     ): Transport {
-        val startDateTime = params["startDateTime"] as? LocalDateTime 
-            ?: throw IllegalArgumentException("startDateTime is required for transport")
-        val endDateTime = params["endDateTime"] as? LocalDateTime 
-            ?: throw IllegalArgumentException("endDateTime is required for transport")
-        val transportType = params["transportType"] as? String 
-            ?: throw IllegalArgumentException("transportType is required for transport")
-        val departureLocation = params["departureLocation"] as? String 
-            ?: throw IllegalArgumentException("departureLocation is required for transport")
-        val arrivalLocation = params["arrivalLocation"] as? String 
-            ?: throw IllegalArgumentException("arrivalLocation is required for transport")
+        val startDateTime = params["startDateTime"] as? LocalDateTime
+        if (startDateTime == null) {
+            throw IllegalArgumentException("startDateTime is required for transport")
+        }
+        
+        val endDateTime = params["endDateTime"] as? LocalDateTime
+        if (endDateTime == null) {
+            throw IllegalArgumentException("endDateTime is required for transport")
+        }
+        
+        val transportType = params["transportType"] as? String
+        if (transportType == null) {
+            throw IllegalArgumentException("transportType is required for transport")
+        }
+        
+        val departureLocation = params["departureLocation"] as? String
+        if (departureLocation == null) {
+            throw IllegalArgumentException("departureLocation is required for transport")
+        }
+        
+        val arrivalLocation = params["arrivalLocation"] as? String
+        if (arrivalLocation == null) {
+            throw IllegalArgumentException("arrivalLocation is required for transport")
+        }
         
         return Transport(
             eventId = eventId,
@@ -157,16 +163,23 @@ class Model {
         eventSource: String,
         params: Map<String, Any>
     ): Activity {
-        val startDateTime = params["startDateTime"] as? LocalDateTime 
-            ?: throw IllegalArgumentException("startDateTime is required for activity")
-        val endDateTime = params["endDateTime"] as? LocalDateTime 
-            ?: throw IllegalArgumentException("endDateTime is required for activity")
-        val activityType = params["activityType"] as? String 
-            ?: throw IllegalArgumentException("activityType is required for activity")
-        val difficultyLevel = params["difficultyLevel"] as? String
-        val maxParticipants = params["maxParticipants"] as? Int
+        val startDateTime = params["startDateTime"] as? LocalDateTime
+        if (startDateTime == null) {
+            throw IllegalArgumentException("startDateTime is required for activity")
+        }
+        
+        val endDateTime = params["endDateTime"] as? LocalDateTime
+        if (endDateTime == null) {
+            throw IllegalArgumentException("endDateTime is required for activity")
+        }
+        
+        val activityType = params["activityType"] as? String
+        if (activityType == null) {
+            throw IllegalArgumentException("activityType is required for activity")
+        }
+        
         val requiresBooking = params["requiresBooking"] as? Boolean ?: true
-        val equipmentNeeded = params["equipmentNeeded"] as? List<String> ?: emptyList()
+        val participants = params["participants"] as? List<UUID> ?: emptyList()
         
         return Activity(
             eventId = eventId,
@@ -179,10 +192,8 @@ class Model {
             startDateTime = startDateTime,
             endDateTime = endDateTime,
             activityType = activityType,
-            difficultyLevel = difficultyLevel,
-            maxParticipants = maxParticipants,
             requiresBooking = requiresBooking,
-            equipmentNeeded = equipmentNeeded
+            participants = participants
         )
     }
     
@@ -196,12 +207,20 @@ class Model {
         eventSource: String,
         params: Map<String, Any>
     ): Food {
-        val startDateTime = params["startDateTime"] as? LocalDateTime 
-            ?: throw IllegalArgumentException("startDateTime is required for food")
-        val endDateTime = params["endDateTime"] as? LocalDateTime 
-            ?: throw IllegalArgumentException("endDateTime is required for food")
-        val mealType = params["mealType"] as? String 
-            ?: throw IllegalArgumentException("mealType is required for food")
+        val startDateTime = params["startDateTime"] as? LocalDateTime
+        if (startDateTime == null) {
+            throw IllegalArgumentException("startDateTime is required for food")
+        }
+        
+        val endDateTime = params["endDateTime"] as? LocalDateTime
+        if (endDateTime == null) {
+            throw IllegalArgumentException("endDateTime is required for food")
+        }
+        
+        val mealType = params["mealType"] as? String
+        if (mealType == null) {
+            throw IllegalArgumentException("mealType is required for food")
+        }
         
         return Food(
             eventId = eventId,
