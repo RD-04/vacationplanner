@@ -2,33 +2,46 @@ package com.example.domain
 
 import java.util.UUID
 
-class User {
+class User(username : String, password : String) {
     val trips: MutableList<Trip> = mutableListOf()
     val id: UUID = UUID.randomUUID()
 
-    fun sayHello(): String {
-        return "Hello default user!"
-    }
+    var loggedIn: Boolean = false
 
-    fun createTrip(tripName: String = "Default Trip") {
-        this.trips.add(Trip(tripName, this.id))
-    }
-
-    // TODO: make dynamic based on model logic
-    fun login(username : String, password : String) : Boolean {
+    init {
         if (username == "admin" && password == "1234") {
             // TODO: remove hard-coded default trip add
+            this.loggedIn = true
             createTrip()
             createTrip("Trip to MC")
             createTrip("Trip to M3")
             createTrip("Trip to DC")
-            return true
-        } else {
-            return false
         }
     }
 
+    private fun verifyStatus() {
+        if (!this.loggedIn) {
+            throw Exception("User not logged in")
+        }
+    }
+
+    fun sayHello(): String {
+        verifyStatus()
+        return "Hello default user!"
+    }
+
+    fun createTrip(tripName: String = "Default Trip") {
+        verifyStatus()
+        this.trips.add(Trip(tripName, this.id))
+    }
+
+    fun logout() {
+        verifyStatus()
+        this.loggedIn = false
+    }
+
     fun listTrips() : List<String> {
+        verifyStatus()
         val tripNames: MutableList<String> = mutableListOf()
 
         for (trip in this.trips) {
