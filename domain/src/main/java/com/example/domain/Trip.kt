@@ -35,8 +35,8 @@ class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
         }
     }
 
-    fun getUsers() {
-        // Get the users
+    fun getUserIds(): MutableList<UUID> {
+        return this.users
     }
 
     fun addEventToTrip(eventId: UUID): Boolean {
@@ -55,5 +55,9 @@ class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
         } else {
             return false
         }
+    }
+
+    fun getEventIds(): MutableList<UUID> {
+        return this.events
     }
 }
