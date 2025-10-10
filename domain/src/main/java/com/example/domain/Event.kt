@@ -44,11 +44,11 @@ data class Accommodation(
     val eventLocation: String,
     val eventCost: Double,
     val eventIsBooked: Boolean = false,
-    val eventSource: String,
     val checkInDate: LocalDate,
     val checkOutDate: LocalDate,
     val checkInTime: String = "15:00",
-    val checkOutTime: String = "11:00"
+    val checkOutTime: String = "11:00",
+    val eventSource: String
 ) : Event(
     id = eventId,
     name = eventName,
@@ -87,12 +87,12 @@ data class Transport(
     val eventLocation: String,
     val eventCost: Double,
     val eventIsBooked: Boolean = false,
-    val eventSource: String,
     val startDateTime: LocalDateTime,
     val endDateTime: LocalDateTime,
     val transportType: String, // Flight, Train, Bus, Car, etc.
     val departureLocation: String,
-    val arrivalLocation: String
+    val arrivalLocation: String,
+    val eventSource: String
 ) : Event(
     id = eventId,
     name = eventName,
@@ -138,12 +138,12 @@ data class Activity(
     val eventLocation: String,
     val eventCost: Double,
     val eventIsBooked: Boolean = false,
-    val eventSource: String,
     val startDateTime: LocalDateTime,
     val endDateTime: LocalDateTime,
     val activityType: String, // Sightseeing, Adventure, Cultural, etc.
     val requiresBooking: Boolean = true,
-    val participants: List<UUID> = emptyList()
+    val participants: List<UUID> = emptyList(),
+    val eventSource: String
 ) : Event(
     id = eventId,
     name = eventName,
@@ -187,10 +187,10 @@ data class Food(
     val eventLocation: String,
     val eventCost: Double,
     val eventIsBooked: Boolean = false,
-    val eventSource: String,
     val startDateTime: LocalDateTime,
     val endDateTime: LocalDateTime,
-    val mealType: String // Breakfast, Lunch, Dinner, Snack
+    val mealType: String, // Breakfast, Lunch, Dinner, Snack
+    val eventSource: String
 ) : Event(
     id = eventId,
     name = eventName,
