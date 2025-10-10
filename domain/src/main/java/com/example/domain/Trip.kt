@@ -1,9 +1,13 @@
 package com.example.domain
 
-class Trip (var name :String = "Default Trip", val primaryUserId: String){
+import com.sun.java.accessibility.util.EventID
+import java.util.UUID
 
-    var users: MutableList<String> = mutableListOf(primaryUserId)
+class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
 
+    var users: MutableList<UUID> = mutableListOf(primaryUserId)
+    var events: MutableList<UUID>  = mutableListOf()
+    var id: UUID = UUID.randomUUID()
     fun getTripName() : String {
         return this.name
     }
@@ -13,7 +17,7 @@ class Trip (var name :String = "Default Trip", val primaryUserId: String){
         return this.name
     }
 
-    fun addUser(userId: String): Boolean {
+    fun addUser(userId: UUID): Boolean {
         if (this.users.contains(userId)) {
             return false
         } else {
@@ -22,9 +26,31 @@ class Trip (var name :String = "Default Trip", val primaryUserId: String){
         }
     }
 
-    fun removeUser(userId: String): Boolean {
+    fun removeUser(userId: UUID): Boolean {
         if (this.users.contains(userId)) {
             this.users.remove(userId)
+            return true
+        } else {
+            return false
+        }
+    }
+
+    fun getUsers() {
+        // Get the users
+    }
+
+    fun addEvent(eventId: UUID): Boolean {
+        if (this.events.contains(eventId)) {
+            return false
+        } else {
+            this.events.add(eventId)
+            return true
+        }
+    }
+
+    fun removeEvent(eventId: UUID): Boolean {
+        if (this.events.contains(eventId)) {
+            this.events.remove(eventId)
             return true
         } else {
             return false

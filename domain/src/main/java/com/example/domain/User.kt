@@ -4,7 +4,7 @@ import java.util.UUID
 
 class User {
     val trips: MutableList<Trip> = mutableListOf()
-    val id: String = UUID.randomUUID().toString()
+    val id: UUID = UUID.randomUUID()
 
     fun sayHello(): String {
         return "Hello default user!"
