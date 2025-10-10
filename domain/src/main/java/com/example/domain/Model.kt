@@ -61,7 +61,7 @@ class Model {
         events[eventId] = event
         
         // Add event to trip
-        trip.addEvent(eventId)
+        trip.addEventToTrip(eventId)
     }
     
     private fun createAccommodationEvent(
