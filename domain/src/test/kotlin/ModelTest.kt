@@ -63,6 +63,7 @@ class ModelTest {
             description = "Test hotel",
             location = "Test City",
             cost = 150.0,
+            date= LocalDate.now(),
             additionalParams = mapOf(
                 "checkInDate" to checkInDate,
                 "checkOutDate" to checkOutDate
@@ -91,6 +92,7 @@ class ModelTest {
                 name = "Test",
                 description = "Test",
                 location = "Test",
+                date = LocalDate.now(),
                 cost = 100.0
             )
         }
@@ -115,6 +117,7 @@ class ModelTest {
             name = "Flight 1",
             description = "First flight",
             location = "Airport",
+            date = LocalDate.now(),
             cost = 300.0,
             additionalParams = mapOf(
                 "startDateTime" to startDateTime,
@@ -135,6 +138,7 @@ class ModelTest {
                 description = "Second flight",
                 location = "Airport",
                 cost = 400.0,
+                date = LocalDate.now(),
                 additionalParams = mapOf(
                     "startDateTime" to startDateTime.plusHours(1),
                     "endDateTime" to endDateTime.plusHours(1),
@@ -165,6 +169,7 @@ class ModelTest {
             description = "First hotel",
             location = "City 1",
             cost = 150.0,
+            date = LocalDate.now(),
             additionalParams = mapOf(
                 "checkInDate" to checkInDate,
                 "checkOutDate" to checkInDate.plusDays(1)
@@ -181,6 +186,7 @@ class ModelTest {
                 description = "Second hotel",
                 location = "City 2",
                 cost = 200.0,
+                date = LocalDate.now(),
                 additionalParams = mapOf(
                     "checkInDate" to checkInDate,
                     "checkOutDate" to checkInDate.plusDays(1)
@@ -207,6 +213,7 @@ class ModelTest {
             description = "Test hotel",
             location = "Test City",
             cost = 150.0,
+            date = LocalDate.now(),
             additionalParams = mapOf(
                 "checkInDate" to checkInDate,
                 "checkOutDate" to checkInDate.plusDays(1)
@@ -214,12 +221,12 @@ class ModelTest {
         )
 
         assertNotNull(model.events[eventId])
-        assertTrue(model.trips[tripId]?.events?.contains(eventId) == true)
+        assertTrue(model.trips[tripId]?.containsEvent(eventId) == true)
 
-        model.deleteEvent(tripId, eventId)
+        model.deleteEvent(tripId, eventId, LocalDate.now())
 
         assertNull(model.events[eventId])
-        assertFalse(tripId in model.trips[tripId]?.events ?: emptyList())
+        assertFalse(tripId in (model.trips[tripId]?.getEventIds() ?: emptyList()))
     }
 
     @Test
@@ -241,6 +248,7 @@ class ModelTest {
             description = "Original description",
             location = "Original City",
             cost = 150.0,
+            date = LocalDate.now(),
             additionalParams = mapOf(
                 "checkInDate" to originalCheckInDate,
                 "checkOutDate" to originalCheckInDate.plusDays(1)

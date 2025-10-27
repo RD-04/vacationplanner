@@ -17,10 +17,7 @@ class Model {
 
     fun deleteTrip(tripId: UUID): Boolean {
         val trip = trips.remove(tripId) ?: return false
-        trip.events.forEach { eventId ->
-            deleteEvent(tripId, eventId)
-        }
-        return true
+        return trip.clearTrip()
     }
 
     fun updateTripName(tripId: UUID, newName: String): String {
@@ -39,6 +36,7 @@ class Model {
         location: String,
         cost: Double,
         isBooked: Boolean = false,
+        date: LocalDate,
         additionalParams: Map<String, Any> = emptyMap()
     ) {
         // Validate trip ID exists
@@ -81,7 +79,7 @@ class Model {
         events[eventId] = event
         
         // Add event to trip
-        trip.addEventToTrip(eventId)
+        trip.addEventToTrip(eventId, date)
     }
     
     private fun createAccommodationEvent(
@@ -315,12 +313,12 @@ class Model {
     
     private fun getEventsForTrip(tripId: UUID): List<Event> {
         val trip = trips[tripId] ?: return emptyList()
-        return trip.events.mapNotNull { eventUuid ->
+        return trip.getEventIds().mapNotNull { eventUuid ->
             events[eventUuid]
         }
     }
 
-    fun deleteEvent(tripId: UUID, eventId: UUID) {
+    fun deleteEvent(tripId: UUID, eventId: UUID, date: LocalDate) {
         // Validate trip exists
         val trip = trips[tripId]
         if (trip == null) {
@@ -334,12 +332,12 @@ class Model {
         }
         
         // Validate event belongs to trip
-        if (!trip.events.contains(eventId)) {
+        if (!trip.containsEvent(eventId)) {
             throw IllegalArgumentException("Event with ID $eventId does not belong to trip $tripId")
         }
         
         // Remove event from trip
-        val removedFromTrip = trip.removeEventFromTrip(eventId)
+        val removedFromTrip = trip.removeEventFromTrip(eventId, date)
         if (!removedFromTrip) {
             throw IllegalArgumentException("Failed to remove event from trip")
         }
@@ -376,7 +374,7 @@ class Model {
         }
         
         // Validate event belongs to trip
-        if (!trip.events.contains(eventId)) {
+        if (!trip.containsEvent(eventId)) {
             throw IllegalArgumentException("Event with ID $eventId does not belong to trip $tripId")
         }
         
