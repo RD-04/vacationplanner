@@ -13,7 +13,12 @@ import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
+import com.example.domain.AiSuggestion
+import com.example.domain.TripProperties
+import com.example.domain.DayPlan
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+import kotlin.test.assertEquals
 
 class MockLLMClient : LLMClient {
     override suspend fun execute(
@@ -49,17 +54,28 @@ class AIAssistantTest {
     }
 
     @Test
-    @Ignore("temporarily disabled due to lack of credits")
+    @Ignore("PLEASE DISABLE WHEN POSSIBLE; I DON'T WANT TO LOSE ALL MY MONEY :(")
     fun testGoodAPIKey() = runBlocking{
         assertTrue(AIAssistant.verifyOpenAIKey(GOOD_OPENAPI_KEY))
     }
 
     @Test
-    @Ignore(value = "temporarily disabled due to lack of credits and not being implemented yet")
-    // depends on having a functional API key
-    fun testEventRecommend() {
+    @Ignore("PLEASE DISABLE WHEN POSSIBLE; I DON'T WANT TO LOSE ALL MY MONEY :(")
+    fun testActivityRecommendSanity() {
         val aiAssistant = AIAssistant(OpenAILLMClient(apiKey = GOOD_OPENAPI_KEY))
-        val testTrip = Trip("New Trip", UUID.randomUUID())
+
+        val tripProperties = TripProperties()
+        val date = LocalDate.now()
+        val dayPlan = DayPlan(date)
+        val tripId = UUID.randomUUID()
+
+        val recommended = aiAssistant.recommendEvent(tripProperties, dayPlan, date, tripId)
+
+        print(recommended)
+
+        assertEquals(expected = tripId, recommended.tripId,)
+        assertEquals(expected = "AI-suggested", recommended.eventSource,)
+        assertEquals(expected = date, actual = recommended.date)
     }
 
     // TODO: create mocks of LLM I/O to test edge cases

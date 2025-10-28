@@ -29,6 +29,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 koog-agents = {module = "ai.koog:koog-agents", version.ref = "koog"}
 koog-tools = {module = "ai.koog:agents-tools", version.ref = "koog"}
 koog-executor-openai-client = {module = "ai.koog:prompt-executor-openai-client", version.ref = "koog"}
+koog-features-event-handler = {module = "ai.koog:agents-features-event-handler", version.ref = "koog"}
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

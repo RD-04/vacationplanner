@@ -5,6 +5,7 @@ import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
 import ai.koog.agents.core.tools.reflect.ToolSet
 import ai.koog.agents.core.tools.reflect.tools
+import ai.koog.agents.features.eventHandler.feature.handleEvents
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
@@ -43,10 +44,24 @@ class AIAssistant (val client: LLMClient){
 
     private val agent = AIAgent(
         executor = executor,
-        systemPrompt = "Your job is to recommend Events that aren't in conflict with existing plans and fit user's preferences",
+        systemPrompt = "Your job is to recommend a single Event",
         llmModel = model,
         toolRegistry = toolRegistry
-    )
+    ) {
+        handleEvents {
+            onBeforeLLMCall { ctx ->
+                println("Request to LLM:")
+                println("    # Messages:")
+                ctx.prompt.messages.forEach { println("    - $it")}
+                println("    # Tools:")
+                ctx.tools.forEach {println("    - $it")}
+            }
+            onAfterLLMCall { ctx ->
+                println("Response from LLM:")
+                ctx.responses.forEach { println("    - $it") }
+            }
+        }
+    }
 
     companion object {
         // should be run before passing LLMClient to AIAssistant constructor
@@ -77,7 +92,7 @@ class AIAssistant (val client: LLMClient){
         }
 
         // TODO: context should be built based upon other trips in the day
-        val prompt = "Create an Activity"
+        val prompt = "Recommend one Activity and create it"
         val result = runBlocking { agent.run(prompt) }
         print(result) // temp for debugging
 
@@ -85,14 +100,11 @@ class AIAssistant (val client: LLMClient){
             throw Exception("LLM call did not populate a new Event")
         }
 
-        if (aiTools.suggestedActivities.size > 1) {
-            throw Exception("LLM call populated more than 1 Event")
-        }
-
         val suggestedActivity = aiTools.suggestedActivities.removeAt(0)
 
-        return convertActivity(suggestedActivity, date, tripId)
+        aiTools.suggestedActivities.clear()
 
+        return convertActivity(suggestedActivity, date, tripId)
    }
 
     // needed to transform Activity into AiSuggestion that can be used by Model
