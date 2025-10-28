@@ -65,7 +65,12 @@ class Model {
             return false
         }
 
-        addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, trip.dayPlans[date]!!, date))
+        try {
+            addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, trip.dayPlans[date]!!, date, tripId))
+        } catch (e: Exception) {
+            print(e)
+            return false
+        }
 
         return true
     }

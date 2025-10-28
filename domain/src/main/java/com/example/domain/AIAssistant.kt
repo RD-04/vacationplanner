@@ -1,15 +1,52 @@
 package com.example.domain
+import ai.koog.agents.core.agent.AIAgent
+import ai.koog.agents.core.tools.ToolRegistry
+import ai.koog.agents.core.tools.annotations.LLMDescription
+import ai.koog.agents.core.tools.annotations.Tool
+import ai.koog.agents.core.tools.reflect.ToolSet
+import ai.koog.agents.core.tools.reflect.tools
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAIModels
+import ai.koog.prompt.executor.llms.SingleLLMPromptExecutor
 import ai.koog.prompt.llm.LLModel
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 
+data class AiSuggestion(
+    val eventId: UUID,
+    val tripId: UUID,
+    val type: String,
+    val eventSource: String,
+    val name: String,
+    val description: String,
+    val location: String,
+    val cost: Double,
+    val isBooked: Boolean = false,
+    val date: LocalDate,
+    val additionalParams: Map<String, Any> = emptyMap()
+)
+
 class AIAssistant (val client: LLMClient){
    private val model: LLModel = OpenAIModels.CostOptimized.GPT4_1Nano
+
+    private val executor = SingleLLMPromptExecutor(llmClient = client)
+
+    private val aiTools = AiTools()
+
+    private val toolRegistry = ToolRegistry{
+        tools(aiTools)
+    }
+
+    private val agent = AIAgent(
+        executor = executor,
+        systemPrompt = "Your job is to recommend Events that aren't in conflict with existing plans and fit user's preferences",
+        llmModel = model,
+        toolRegistry = toolRegistry
+    )
 
     companion object {
         // should be run before passing LLMClient to AIAssistant constructor
@@ -32,60 +69,92 @@ class AIAssistant (val client: LLMClient){
        }
     }
 
-    // model is responsible for adding the event?
-   fun recommendEvent(tripProperties: TripProperties,  dayPlan: DayPlan, date: LocalDate): AiSuggestion{
-        // TODO: extend functionality beyond Activity Events
+    // model is responsible for adding the event
+   fun recommendEvent(tripProperties: TripProperties,  dayPlan: DayPlan, date: LocalDate, tripId: UUID): AiSuggestion{
+        // TODO: extend functionality beyond Activity Events (allow LLM to pick any tool that creates SubEvents)
+        if (aiTools.suggestedActivities.isNotEmpty()) {
+            throw Exception("Found AI-suggested event that has not been processed")
+        }
 
-       // TODO: make a createActivity() tool (here) that does not accept eventId as a field (we implement logic to generate the UUID)
-        // TODO: should eventually wrap into format that can be easily fed into addEvent
+        // TODO: context should be built based upon other trips in the day
+        val prompt = "Create an Activity"
+        val result = runBlocking { agent.run(prompt) }
+        print(result) // temp for debugging
 
-       // TODO: use LLM to construct object
+        if (aiTools.suggestedActivities.isEmpty()) {
+            throw Exception("LLM call did not populate a new Event")
+        }
 
-       // TODO activity object created should be based on a callable tool
-       return SubEventConversionTools.convertActivity(Activity(
-           eventId = UUID.randomUUID(),
-           eventName = "Museum Tour",
-           eventDescription = "Guided tour",
-           eventLocation = "Museum",
-           eventCost = 20.0,
-           eventIsBooked = false,
-           startDateTime = LocalDateTime.now(),
-           endDateTime = LocalDateTime.now(),
-           activityType = "Sightseeing",
-           requiresBooking = true,
-           eventSource = "AI-suggested"
-            ),
-            activityDate = date
-       )
+        if (aiTools.suggestedActivities.size > 1) {
+            throw Exception("LLM call populated more than 1 Event")
+        }
+
+        val suggestedActivity = aiTools.suggestedActivities.removeAt(0)
+
+        return convertActivity(suggestedActivity, date, tripId)
+
    }
-}
 
-data class AiSuggestion(
-    val eventId: UUID,
-    val tripId: UUID,
-    val type: String,
-    val eventSource: String,
-    val name: String,
-    val description: String,
-    val location: String,
-    val cost: Double,
-    val isBooked: Boolean = false,
-    val date: LocalDate,
-    val additionalParams: Map<String, Any> = emptyMap()
-)
-
-object SubEventConversionTools {
-    // TODO: actually implement logic to convert from activity to AiSuggestion
-    fun convertActivity(activity: Activity, activityDate: LocalDate): AiSuggestion {
-        return AiSuggestion(eventId = UUID.randomUUID(),
-            tripId = UUID.randomUUID(),
-            type = "accommodation",
-            eventSource = "confirmed",
-            name = "Test",
-            description = "Test",
-            location = "Test",
+    // needed to transform Activity into AiSuggestion that can be used by Model
+    private fun convertActivity(activity: Activity, activityDate: LocalDate, tripId: UUID): AiSuggestion {
+        return AiSuggestion(
+            eventId = UUID.randomUUID(),
+            tripId = tripId,
+            type = "activity",
+            eventSource = "AI-suggested",
+            name = activity.eventName,
+            description = activity.eventDescription,
+            location = activity.location,
             date = activityDate,
-            cost = 100.0)
+            cost = activity.cost,
+            additionalParams = mapOf(
+                "startDateTime" to activity.startDateTime,
+                "endDateTime" to activity.endDateTime,
+                "activityType" to activity.activityType,
+                "requiresBooking" to true,
+                "participants" to activity.participants
+                )
+            )
     }
 }
+
+// TODO: add LLMDescription annotation for entire class
+class AiTools : ToolSet {
+    val suggestedActivities = mutableListOf<Activity>()
+
+    @Tool("CreateActivity")
+    // TODO: add LLMDescription annotations
+    fun createActivity(
+        eventName: String,
+        eventDescription: String,
+        eventLocation: String,
+        eventCost: Double,
+        startDateTimeIso: String,
+        endDateTimeIso: String,
+        activityType: String
+    ): String {
+
+        val suggestion = Activity(
+            UUID.randomUUID(),
+            eventName,
+            eventDescription,
+            eventLocation,
+            eventCost,
+            false,
+            LocalDateTime.parse(startDateTimeIso),
+            LocalDateTime.parse(endDateTimeIso),
+            activityType,
+            true,
+            emptyList(),
+            "AI-suggested"
+        )
+
+        suggestedActivities.add(suggestion)
+
+        // TODO: make return string to LLM be based upon constructed activity
+        return "Success"
+    }
+}
+
+
 
