@@ -1,9 +1,26 @@
 package com.example.domain
 
-import com.sun.java.accessibility.util.EventID
 import java.util.UUID
 import java.time.LocalDate
 import kotlin.sequences.generateSequence
+
+enum class TripPropertyPriceRange {
+    CHEAP,
+    MEDIUM,
+    EXPENSIVE
+}
+
+enum class TripPropertyIntensity {
+    LOW,
+    MEDIUM,
+    HIGH
+}
+
+data class TripProperties (
+    var priceRange: TripPropertyPriceRange = TripPropertyPriceRange.MEDIUM,
+    var location: String = "Waterloo, Canada",
+    var intensity: TripPropertyIntensity = TripPropertyIntensity.MEDIUM){
+}
 
 class DayPlan (val date: LocalDate){
     var events: MutableList<UUID> = mutableListOf();
@@ -27,7 +44,12 @@ class DayPlan (val date: LocalDate){
     }
 };
 
-class Trip (var name :String = "Default Trip", val primaryUserId: UUID, startDate: LocalDate = LocalDate.now(), endDate : LocalDate = LocalDate.now()){
+class Trip (
+    var name :String = "Default Trip",
+    val primaryUserId: UUID,
+    startDate: LocalDate = LocalDate.now(),
+    endDate : LocalDate = LocalDate.now(),
+    var tripProperties: TripProperties = TripProperties()){
 
     init {
         require(startDate.isBefore(endDate) || startDate.isEqual(endDate))

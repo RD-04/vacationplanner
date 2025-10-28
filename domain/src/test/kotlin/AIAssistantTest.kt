@@ -55,12 +55,11 @@ class AIAssistantTest {
     }
 
     @Test
-    @Ignore(value = "temporarily disabled due to lack of credits")
+    @Ignore(value = "temporarily disabled due to lack of credits and not being implemented yet")
     // depends on having a functional API key
     fun testEventRecommend() {
         val aiAssistant = AIAssistant(OpenAILLMClient(apiKey = GOOD_OPENAPI_KEY))
         val testTrip = Trip("New Trip", UUID.randomUUID())
-        val recommendedEvent: Array<String> = aiAssistant.recommendEvent(testTrip)
     }
 
     // TODO: create mocks of LLM I/O to test edge cases

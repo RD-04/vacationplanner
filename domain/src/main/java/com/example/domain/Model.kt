@@ -1,13 +1,37 @@
 package com.example.domain
 
+import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
 
 
 class Model {
+    companion object {
+        // When allowing for AI features, change the comment to use the real key
+        //const val OPENAPI_KEY: String = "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"
+
+        const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
+    }
+
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
+
+    val isAiEnabled: Boolean
+    val aiAssistant: AIAssistant?
+
+    init {
+        isAiEnabled = runBlocking {
+            AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
+        }
+
+        aiAssistant = if (isAiEnabled) {
+            AIAssistant(OpenAILLMClient(OPENAPI_KEY))
+        } else {
+            null
+        }
+    }
 
     fun createTrip(name: String = "Default Trip", primaryUserId: UUID): Trip {
         val trip = Trip(name, primaryUserId)
@@ -25,6 +49,42 @@ class Model {
         return trip.updateTripName(newName)
     }
 
+    // TODO: need to test (integration)
+    fun suggestAIEvent(tripId: UUID, date: LocalDate): Boolean {
+        if (!isAiEnabled) {
+            return false
+        }
+
+        // Validate trip ID exists
+        val trip = trips[tripId]
+        if (trip == null) {
+            throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        }
+
+        if (!trip.dayPlans.contains(date)) {
+            return false
+        }
+
+        addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, trip.dayPlans[date]!!, date))
+
+        return true
+    }
+
+    fun addEvent(aiSuggestion: AiSuggestion) {
+        addEvent(
+            aiSuggestion.eventId,
+            aiSuggestion.tripId,
+            aiSuggestion.type,
+            aiSuggestion.eventSource,
+            aiSuggestion.name,
+            aiSuggestion.description,
+            aiSuggestion.location,
+            aiSuggestion.cost,
+            aiSuggestion.isBooked,
+            aiSuggestion.date,
+            aiSuggestion.additionalParams
+        )
+    }
 
     fun addEvent(
         eventId: UUID,
