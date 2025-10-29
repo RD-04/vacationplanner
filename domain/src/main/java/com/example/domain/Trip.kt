@@ -1,12 +1,74 @@
 package com.example.domain
 
-import com.sun.java.accessibility.util.EventID
 import java.util.UUID
+import java.time.LocalDate
+import kotlin.sequences.generateSequence
 
-class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
+enum class TripPropertyPriceRange {
+    CHEAP,
+    MEDIUM,
+    EXPENSIVE
+}
+
+enum class TripPropertyIntensity {
+    LOW,
+    MEDIUM,
+    HIGH
+}
+
+data class TripProperties (
+    var priceRange: TripPropertyPriceRange = TripPropertyPriceRange.MEDIUM,
+    var location: String = "Waterloo, Canada",
+    var intensity: TripPropertyIntensity = TripPropertyIntensity.MEDIUM){
+}
+
+class DayPlan (val date: LocalDate){
+    var events: MutableList<UUID> = mutableListOf();
+
+    fun addEvent(eventId: UUID): Boolean {
+        if (this.events.contains(eventId)) {
+            return false
+        } else {
+            this.events.add(eventId)
+            return true
+        }
+    }
+
+    fun removeEvent(eventId: UUID): Boolean {
+        if (this.events.contains(eventId)) {
+            events.remove(eventId)
+            return true
+        } else {
+            return false
+        }
+    }
+};
+
+class Trip (
+    var name :String = "Default Trip",
+    val primaryUserId: UUID,
+    startDate: LocalDate = LocalDate.now(),
+    endDate : LocalDate = LocalDate.now(),
+    var tripProperties: TripProperties = TripProperties()){
+
+    init {
+        require(startDate.isBefore(endDate) || startDate.isEqual(endDate))
+    }
+
+    var startDate: LocalDate = startDate
+        private set
+
+    var endDate: LocalDate = endDate
+        private set
 
     var users: MutableList<UUID> = mutableListOf(primaryUserId)
-    var events: MutableList<UUID>  = mutableListOf()
+
+    // stores the events per day
+    val dayPlans: MutableMap<LocalDate, DayPlan> = generateSequence(startDate) { date ->
+            val next = date.plusDays(1)
+            if (!next.isAfter(endDate)) next else null
+        }.associateWith { date -> DayPlan(date) }.toMutableMap()
+
     var id: UUID = UUID.randomUUID()
     fun getTripName() : String {
         return this.name
@@ -39,25 +101,87 @@ class Trip (var name :String = "Default Trip", val primaryUserId: UUID){
         return this.users
     }
 
-    fun addEventToTrip(eventId: UUID): Boolean {
-        if (this.events.contains(eventId)) {
+    fun addEventToTrip(eventId: UUID, date: LocalDate): Boolean {
+        if (!dayPlans.containsKey(date)) {
             return false
         } else {
-            this.events.add(eventId)
-            return true
+            return dayPlans[date]!!.addEvent(eventId)
         }
     }
 
-    fun removeEventFromTrip(eventId: UUID): Boolean {
-        if (this.events.contains(eventId)) {
-            this.events.remove(eventId)
-            return true
+    fun removeEventFromTrip(eventId: UUID, date: LocalDate): Boolean {
+        if (dayPlans.containsKey(date)) {
+            return dayPlans[date]!!.removeEvent(eventId)
         } else {
             return false
         }
     }
 
     fun getEventIds(): MutableList<UUID> {
-        return this.events
+        return dayPlans.values.flatMap { it.events }.toMutableList()
+    }
+
+    fun getEventIdsByDay(date: LocalDate): MutableList<UUID> {
+        return dayPlans[date]?.events ?: mutableListOf()
+    }
+
+    fun containsEvent(eventId: UUID): Boolean {
+        val allEvents = getEventIds()
+        return allEvents.contains(eventId)
+    }
+
+    // NOTE: model is responsible for deleting Event globally
+    // Trip only changes what Events are associated with it
+    fun updateDates(newStart: LocalDate, newEnd: LocalDate) : Boolean {
+        require(!newEnd.isBefore(newStart)) { "End date cannot be before start date" }
+        startDate = newStart
+        endDate = newEnd
+
+        // add new dates that weren't there before
+        generateSequence(startDate) { d ->
+            val next = d.plusDays(1)
+            if (!next.isAfter(endDate)) next else null
+        }.forEach { date ->
+            dayPlans.getOrPut(date) { DayPlan(date) }
+        }
+
+        // delete dates that no longer exist in map
+        val dateSet: Set<LocalDate> = generateSequence(startDate) { date ->
+            val next = date.plusDays(1)
+            if (!next.isAfter(endDate)) next else null
+        }.toSet()
+
+        val iterator = dayPlans.entries.iterator()
+        while (iterator.hasNext()) {
+            val (date, dayPlan) = iterator.next()
+
+            if (date !in dateSet) {
+                for (event in dayPlan.events.toList()) {
+                    if (!removeEventFromTrip(event, date)) return false
+                }
+
+                // Remove the entry if the date is not in the set
+                iterator.remove()
+            }
+        }
+
+        return true
+    }
+
+    fun clearTrip() : Boolean {
+        val iterator = dayPlans.entries.iterator()
+        while (iterator.hasNext()) {
+            val (date, dayPlan) = iterator.next()
+
+            for (event in dayPlan.events.toList()) {
+                if (!removeEventFromTrip(event, date)) return false
+            }
+
+            // Remove the entry if the date is not in the set
+            iterator.remove()
+        }
+
+        updateDates(LocalDate.now(), LocalDate.now())
+        return true
     }
 }

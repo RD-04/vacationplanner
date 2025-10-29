@@ -1,26 +1,53 @@
 package com.example.domain
 
+import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import kotlin.collections.get
 
 
 class Model {
+    companion object {
+        // When allowing for AI features, change the comment to use the real key
+        //const val OPENAPI_KEY: String = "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"
+
+        const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
+    }
+
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
 
-    fun createTrip(name: String = "Default Trip", primaryUserId: UUID): Trip {
-        val trip = Trip(name, primaryUserId)
+    val isAiEnabled: Boolean
+    val aiAssistant: AIAssistant?
+
+    init {
+        isAiEnabled = runBlocking {
+            AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
+        }
+
+        aiAssistant = if (isAiEnabled) {
+            AIAssistant(OpenAILLMClient(OPENAPI_KEY))
+        } else {
+            null
+        }
+    }
+
+    fun createTrip(
+        name: String = "Default Trip",
+        primaryUserId: UUID,
+        startDate: LocalDate = LocalDate.now(),
+        endDate : LocalDate = LocalDate.now(),
+        tripProperties: TripProperties = TripProperties()): Trip {
+        val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
         trips[trip.id] = trip
         return trip
     }
 
     fun deleteTrip(tripId: UUID): Boolean {
         val trip = trips.remove(tripId) ?: return false
-        trip.events.forEach { eventId ->
-            deleteEvent(tripId, eventId)
-        }
-        return true
+        return trip.clearTrip()
     }
 
     fun updateTripName(tripId: UUID, newName: String): String {
@@ -28,6 +55,52 @@ class Model {
         return trip.updateTripName(newName)
     }
 
+    // TODO: need to test (integration)
+    fun suggestAIEvent(tripId: UUID, date: LocalDate): Boolean {
+        if (!isAiEnabled) {
+            return false
+        }
+
+        // Validate trip ID exists
+        val trip = trips[tripId]
+        if (trip == null) {
+            throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        }
+
+        if (!trip.dayPlans.contains(date)) {
+            return false
+        }
+
+        val eventIds = trip.getEventIdsByDay(date)
+        val eventsForDay: List<Event> = eventIds
+            .mapNotNull { id -> events[id] }  // look up each Event, skip missing IDs
+            .toMutableList()
+
+        try {
+            addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, eventsForDay, date, tripId))
+        } catch (e: Exception) {
+            print(e)
+            return false
+        }
+
+        return true
+    }
+
+    fun addEvent(aiSuggestion: AiSuggestion) {
+        addEvent(
+            aiSuggestion.eventId,
+            aiSuggestion.tripId,
+            aiSuggestion.type,
+            aiSuggestion.eventSource,
+            aiSuggestion.name,
+            aiSuggestion.description,
+            aiSuggestion.location,
+            aiSuggestion.cost,
+            aiSuggestion.isBooked,
+            aiSuggestion.date,
+            aiSuggestion.additionalParams
+        )
+    }
 
     fun addEvent(
         eventId: UUID,
@@ -39,6 +112,7 @@ class Model {
         location: String,
         cost: Double,
         isBooked: Boolean = false,
+        date: LocalDate,
         additionalParams: Map<String, Any> = emptyMap()
     ) {
         // Validate trip ID exists
@@ -81,7 +155,7 @@ class Model {
         events[eventId] = event
         
         // Add event to trip
-        trip.addEventToTrip(eventId)
+        trip.addEventToTrip(eventId, date)
     }
     
     private fun createAccommodationEvent(
@@ -315,12 +389,12 @@ class Model {
     
     private fun getEventsForTrip(tripId: UUID): List<Event> {
         val trip = trips[tripId] ?: return emptyList()
-        return trip.events.mapNotNull { eventUuid ->
+        return trip.getEventIds().mapNotNull { eventUuid ->
             events[eventUuid]
         }
     }
 
-    fun deleteEvent(tripId: UUID, eventId: UUID) {
+    fun deleteEvent(tripId: UUID, eventId: UUID, date: LocalDate) {
         // Validate trip exists
         val trip = trips[tripId]
         if (trip == null) {
@@ -334,12 +408,12 @@ class Model {
         }
         
         // Validate event belongs to trip
-        if (!trip.events.contains(eventId)) {
+        if (!trip.containsEvent(eventId)) {
             throw IllegalArgumentException("Event with ID $eventId does not belong to trip $tripId")
         }
         
         // Remove event from trip
-        val removedFromTrip = trip.removeEventFromTrip(eventId)
+        val removedFromTrip = trip.removeEventFromTrip(eventId, date)
         if (!removedFromTrip) {
             throw IllegalArgumentException("Failed to remove event from trip")
         }
@@ -376,7 +450,7 @@ class Model {
         }
         
         // Validate event belongs to trip
-        if (!trip.events.contains(eventId)) {
+        if (!trip.containsEvent(eventId)) {
             throw IllegalArgumentException("Event with ID $eventId does not belong to trip $tripId")
         }
         
