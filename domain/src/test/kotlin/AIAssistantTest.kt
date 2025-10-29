@@ -13,9 +13,8 @@ import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
-import com.example.domain.AiSuggestion
 import com.example.domain.TripProperties
-import com.example.domain.DayPlan
+import com.example.domain.Event
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -66,10 +65,10 @@ class AIAssistantTest {
 
         val tripProperties = TripProperties()
         val date = LocalDate.now()
-        val dayPlan = DayPlan(date)
+        val dayEvents: List<Event> = emptyList()
         val tripId = UUID.randomUUID()
 
-        val recommended = aiAssistant.recommendEvent(tripProperties, dayPlan, date, tripId)
+        val recommended = aiAssistant.recommendEvent(tripProperties, dayEvents, date, tripId)
 
         print(recommended)
 

@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlin.collections.get
 
 
 class Model {
@@ -65,8 +66,13 @@ class Model {
             return false
         }
 
+        val eventIds = trip.getEventIdsByDay(date)
+        val eventsForDay: List<Event> = eventIds
+            .mapNotNull { id -> events[id] }  // look up each Event, skip missing IDs
+            .toMutableList()
+
         try {
-            addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, trip.dayPlans[date]!!, date, tripId))
+            addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, eventsForDay, date, tripId))
         } catch (e: Exception) {
             print(e)
             return false

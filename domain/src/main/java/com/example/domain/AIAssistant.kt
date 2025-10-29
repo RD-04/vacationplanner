@@ -42,6 +42,7 @@ class AIAssistant (val client: LLMClient){
         tools(aiTools)
     }
 
+    // TODO: mock AIAgent
     private val agent = AIAgent(
         executor = executor,
         systemPrompt = "Your job is to recommend a single Event",
@@ -84,16 +85,20 @@ class AIAssistant (val client: LLMClient){
        }
     }
 
+    // TODO: make suspend
     // model is responsible for adding the event
-   fun recommendEvent(tripProperties: TripProperties,  dayPlan: DayPlan, date: LocalDate, tripId: UUID): AiSuggestion{
+   fun recommendEvent(tripProperties: TripProperties,  existingDayEvents: List<Event>, date: LocalDate, tripId: UUID): AiSuggestion{
         // TODO: extend functionality beyond Activity Events (allow LLM to pick any tool that creates SubEvents)
         if (aiTools.suggestedActivities.isNotEmpty()) {
             throw Exception("Found AI-suggested event that has not been processed")
         }
 
-        // TODO: context should be built based upon other trips in the day
-        val prompt = "Recommend one Activity and create it"
-        val result = runBlocking { agent.run(prompt) }
+        val prompt = StringBuilder("Recommend one Activity and create it\n")
+
+        addTripPropertiesToPrompt(prompt, tripProperties)
+        addExistingEventsToPrompt(prompt, existingDayEvents)
+
+        val result = runBlocking { agent.run(prompt.toString()) }
         print(result) // temp for debugging
 
         if (aiTools.suggestedActivities.isEmpty()) {
@@ -106,6 +111,82 @@ class AIAssistant (val client: LLMClient){
 
         return convertActivity(suggestedActivity, date, tripId)
    }
+
+    private fun addTripPropertiesToPrompt(prompt: StringBuilder, tripProperties: TripProperties) {
+        prompt.appendLine("The recommendation needs to adhere to the following:")
+        prompt.appendLine("The price must be: " + tripProperties.priceRange.name)
+        prompt.appendLine("The location must be: " + tripProperties.location)
+        prompt.appendLine("The intensity of the Event must be: " + tripProperties.intensity.name)
+        prompt.appendLine()
+    }
+
+    private fun addExistingEventsToPrompt(prompt: StringBuilder, existingEvents: List<Event>) {
+        if (existingEvents.isNotEmpty()) {
+            prompt.appendLine("The following Events are already part of the plan. Do not recommend the same Event or a conflicting time.")
+        }
+
+        for (event in existingEvents) {
+            prompt.appendLine("{")
+            addBaseEventInfoToPrompt(prompt, event)
+
+            when (event) {
+                is Activity -> {
+                    addActivityInfoToPrompt(prompt, event)
+                }
+                is Transport -> {
+                    addTransportInfoToPrompt(prompt, event)
+                }
+                is Food -> {
+                    addFoodInfoToPrompt(prompt, event)
+                }
+                is Accommodation -> {
+                    addAccommodationInfoToPrompt(prompt, event)
+                }
+                else -> {
+                    throw Exception("Encountered an invalid Event type in the list of existing Events for the day")
+                }
+            }
+
+            prompt.appendLine("}")
+        }
+
+        prompt.appendLine()
+    }
+
+    private fun addBaseEventInfoToPrompt(prompt: StringBuilder, event: Event) {
+        prompt.appendLine("Name: " + event.name)
+        prompt.appendLine("Location" + event.location)
+    }
+
+    private fun addActivityInfoToPrompt(prompt: StringBuilder, activity: Activity) {
+        prompt.appendLine("This Event is Activity")
+        prompt.appendLine("Activity type: " + activity.activityType)
+        prompt.appendLine("Start time: " + activity.startDateTime.toString())
+        prompt.appendLine("End time: " + activity.endDateTime.toString())
+    }
+
+    private fun addTransportInfoToPrompt(prompt: StringBuilder, transport: Transport) {
+        prompt.appendLine("This Event is Transport")
+        prompt.appendLine("Start time: " + transport.startDateTime.toString())
+        prompt.appendLine("End time: " + transport.endDateTime.toString())
+        prompt.appendLine("Departure location: " + transport.departureLocation)
+        prompt.appendLine("Arrival location: " + transport.arrivalLocation)
+    }
+
+    private fun addFoodInfoToPrompt(prompt: StringBuilder, food: Food) {
+        prompt.appendLine("This Event is Food")
+        prompt.appendLine("Food name: " + food.eventName)
+        prompt.appendLine("Meal type: " + food.mealType)
+        prompt.appendLine("Start time: " + food.startDateTime.toString())
+        prompt.appendLine("End time: " + food.endDateTime.toString())
+    }
+
+    private fun addAccommodationInfoToPrompt(prompt: StringBuilder, accommodation: Accommodation) {
+        prompt.appendLine("This Event is Accommodation")
+        prompt.appendLine("Location: " + accommodation.eventLocation)
+        prompt.appendLine("CheckInTime: " + accommodation.checkInTime)
+        prompt.appendLine("CheckOutTime: " + accommodation.checkOutTime)
+    }
 
     // needed to transform Activity into AiSuggestion that can be used by Model
     private fun convertActivity(activity: Activity, activityDate: LocalDate, tripId: UUID): AiSuggestion {
@@ -145,28 +226,27 @@ class AiTools : ToolSet {
         endDateTimeIso: String,
         activityType: String
     ): String {
+        try {
+            val suggestion = Activity(
+                UUID.randomUUID(),
+                eventName,
+                eventDescription,
+                eventLocation,
+                eventCost,
+                false,
+                LocalDateTime.parse(startDateTimeIso),
+                LocalDateTime.parse(endDateTimeIso),
+                activityType,
+                true,
+                emptyList(),
+                "AI-suggested"
+            )
 
-        val suggestion = Activity(
-            UUID.randomUUID(),
-            eventName,
-            eventDescription,
-            eventLocation,
-            eventCost,
-            false,
-            LocalDateTime.parse(startDateTimeIso),
-            LocalDateTime.parse(endDateTimeIso),
-            activityType,
-            true,
-            emptyList(),
-            "AI-suggested"
-        )
+            suggestedActivities.add(suggestion)
 
-        suggestedActivities.add(suggestion)
-
-        // TODO: make return string to LLM be based upon constructed activity
-        return "Success"
+            return "Successfully created Activity"
+        } catch (e: Exception) {
+            return "Tool failed with the following exception: " + e.message
+        }
     }
 }
-
-
-
