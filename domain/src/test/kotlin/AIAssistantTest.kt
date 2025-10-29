@@ -13,10 +13,12 @@ import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
+import com.example.domain.Activity
 import com.example.domain.TripProperties
 import com.example.domain.Event
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.test.assertEquals
 
 class MockLLMClient : LLMClient {
@@ -75,6 +77,69 @@ class AIAssistantTest {
         assertEquals(expected = tripId, recommended.tripId,)
         assertEquals(expected = "AI-suggested", recommended.eventSource,)
         assertEquals(expected = date, actual = recommended.date)
+    }
+
+    @Test
+    @Ignore("PLEASE DISABLE WHEN POSSIBLE; I DON'T WANT TO LOSE ALL MY MONEY :(")
+    fun testActivityRecommendWithPotentialConflicts() {
+        val aiAssistant = AIAssistant(OpenAILLMClient(apiKey = GOOD_OPENAPI_KEY))
+
+        val tripProperties = TripProperties(location = "Tokyo, Japan")
+        val date = LocalDate.now()
+
+
+        val activity1StartTime = date.atTime(9, 0) // 9 am
+        val activity1EndTime = date.atTime(12, 0) // 12 pm
+
+        val activity2StartTime = date.atTime(15, 0) // 3 pm
+        val activity2EndTime = date.atTime(20, 0) // 8 pm
+
+        val dayEvents: List<Event> = listOf(
+            Activity(
+                eventId = UUID.randomUUID(),
+                eventName = "Museum Tour",
+                eventDescription = "Guided tour",
+                eventLocation = "Museum",
+                eventCost = 20.0,
+                eventIsBooked = false,
+                startDateTime = activity1StartTime,
+                endDateTime = activity1EndTime,
+                activityType = "Sightseeing",
+                requiresBooking = true,
+                eventSource = "confirmed"
+            ),
+            Activity(
+                eventId = UUID.randomUUID(),
+                eventName = "Maid cafe",
+                eventDescription = "truly embracing Japanese culture",
+                eventLocation = "Akihabara, Tokyo",
+                eventCost = 20.0,
+                eventIsBooked = false,
+                startDateTime = date.atTime(15, 0), // 3 pm
+                endDateTime = date.atTime(20, 0), // 8 pm
+                activityType = "Leisure",
+                requiresBooking = true,
+                eventSource = "confirmed"
+            ),
+
+        )
+        val tripId = UUID.randomUUID()
+
+        val recommended = aiAssistant.recommendEvent(tripProperties, dayEvents, date, tripId)
+
+        print(recommended)
+
+        assertEquals(expected = tripId, recommended.tripId,)
+        assertEquals(expected = "AI-suggested", recommended.eventSource,)
+        assertEquals(expected = date, actual = recommended.date)
+
+        val recommendationStartTime = recommended.additionalParams["startDateTime"] as? LocalDateTime
+        val recommendationEndTime = recommended.additionalParams["endDateTime"] as? LocalDateTime
+
+        assertTrue(recommendationStartTime != null &&
+                ((recommendationStartTime.isAfter(activity1EndTime)) || (recommendationStartTime.isEqual(activity1EndTime)) ))
+        assertTrue(recommendationEndTime != null &&
+                ((recommendationEndTime.isBefore(activity2StartTime)) || (recommendationEndTime.isEqual(activity2StartTime))))
     }
 
     // TODO: create mocks of LLM I/O to test edge cases

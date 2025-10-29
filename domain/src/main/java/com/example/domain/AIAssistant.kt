@@ -93,7 +93,7 @@ class AIAssistant (val client: LLMClient){
             throw Exception("Found AI-suggested event that has not been processed")
         }
 
-        val prompt = StringBuilder("Recommend 1 Activity by creating an Activity with the relevant parameters\n")
+        val prompt = StringBuilder("Recommend exactly 1 Activity by creating ONLY 1 activity with the relevant parameters\n")
 
         addTripPropertiesToPrompt(prompt, tripProperties)
         addDateToPrompt(prompt, date)
@@ -160,7 +160,7 @@ class AIAssistant (val client: LLMClient){
 
     private fun addBaseEventInfoToPrompt(prompt: StringBuilder, event: Event) {
         prompt.appendLine("Name: " + event.name)
-        prompt.appendLine("Location" + event.location)
+        prompt.appendLine("Location: " + event.location)
     }
 
     private fun addActivityInfoToPrompt(prompt: StringBuilder, activity: Activity) {
@@ -235,10 +235,10 @@ class AiTools : ToolSet {
         @LLMDescription("Cost of Activity in USD")
         eventCost: Double,
 
-        @LLMDescription("Start time of activity in ISO-8601 local date-time format")
+        @LLMDescription("Start time of activity in yyyy-MM-dd'T'HH:mm format")
         startDateTimeIso: String,
 
-        @LLMDescription("End time of activity in ISO-8601 local date-time format")
+        @LLMDescription("End time of activity in yyyy-MM-dd'T'HH:mm format")
         endDateTimeIso: String,
 
         @LLMDescription("Type of activity")
