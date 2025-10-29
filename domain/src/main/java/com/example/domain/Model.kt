@@ -34,8 +34,13 @@ class Model {
         }
     }
 
-    fun createTrip(name: String = "Default Trip", primaryUserId: UUID): Trip {
-        val trip = Trip(name, primaryUserId)
+    fun createTrip(
+        name: String = "Default Trip",
+        primaryUserId: UUID,
+        startDate: LocalDate = LocalDate.now(),
+        endDate : LocalDate = LocalDate.now(),
+        tripProperties: TripProperties = TripProperties()): Trip {
+        val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
         trips[trip.id] = trip
         return trip
     }

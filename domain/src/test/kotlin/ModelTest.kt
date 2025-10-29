@@ -289,7 +289,9 @@ class ModelTest {
         assumeTrue(model.isAiEnabled)
 
         val userId = UUID.randomUUID()
-        val trip = model.createTrip("Test Trip", userId, )
+
+        val tripProperties = TripProperties(location = "Paris, France")
+        val trip = model.createTrip("Test Trip", userId, tripProperties = tripProperties)
         val tripId = trip.id
         val date = LocalDate.now()
 
