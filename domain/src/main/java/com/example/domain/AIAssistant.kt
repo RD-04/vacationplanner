@@ -93,9 +93,10 @@ class AIAssistant (val client: LLMClient){
             throw Exception("Found AI-suggested event that has not been processed")
         }
 
-        val prompt = StringBuilder("Recommend one Activity and create it\n")
+        val prompt = StringBuilder("Recommend 1 Activity by creating an Activity with the relevant parameters\n")
 
         addTripPropertiesToPrompt(prompt, tripProperties)
+        addDateToPrompt(prompt, date)
         addExistingEventsToPrompt(prompt, existingDayEvents)
 
         val result = runBlocking { agent.run(prompt.toString()) }
@@ -118,6 +119,10 @@ class AIAssistant (val client: LLMClient){
         prompt.appendLine("The location must be: " + tripProperties.location)
         prompt.appendLine("The intensity of the Event must be: " + tripProperties.intensity.name)
         prompt.appendLine()
+    }
+
+    private fun addDateToPrompt(prompt: StringBuilder, date: LocalDate) {
+        prompt.appendLine("Date of the recommendation must be: $date")
     }
 
     private fun addExistingEventsToPrompt(prompt: StringBuilder, existingEvents: List<Event>) {
@@ -201,8 +206,8 @@ class AIAssistant (val client: LLMClient){
             date = activityDate,
             cost = activity.cost,
             additionalParams = mapOf(
-                "startDateTime" to activity.startDateTime,
-                "endDateTime" to activity.endDateTime,
+                "startDateTime" to activityDate.atTime(activity.startDateTime.toLocalTime()),
+                "endDateTime" to activityDate.atTime(activity.endDateTime.toLocalTime()),
                 "activityType" to activity.activityType,
                 "requiresBooking" to true,
                 "participants" to activity.participants
@@ -211,19 +216,32 @@ class AIAssistant (val client: LLMClient){
     }
 }
 
-// TODO: add LLMDescription annotation for entire class
+@LLMDescription("Tools for Creating Events")
 class AiTools : ToolSet {
     val suggestedActivities = mutableListOf<Activity>()
 
-    @Tool("CreateActivity")
-    // TODO: add LLMDescription annotations
+    @Tool
+    @LLMDescription("Create an Activity with the relevant parameters")
     fun createActivity(
+        @LLMDescription("Name of activity")
         eventName: String,
+
+        @LLMDescription("Short/concise description of activity")
         eventDescription: String,
+
+        @LLMDescription("Location of Activity")
         eventLocation: String,
+
+        @LLMDescription("Cost of Activity in USD")
         eventCost: Double,
+
+        @LLMDescription("Start time of activity in ISO-8601 local date-time format")
         startDateTimeIso: String,
+
+        @LLMDescription("End time of activity in ISO-8601 local date-time format")
         endDateTimeIso: String,
+
+        @LLMDescription("Type of activity")
         activityType: String
     ): String {
         try {
