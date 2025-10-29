@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Roam.io</string>
+    <string name="title_activity_trip_settings">TripSettings</string>
 </resources>
