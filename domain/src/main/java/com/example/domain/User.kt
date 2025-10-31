@@ -40,12 +40,12 @@ class User(username : String, password : String) {
         this.loggedIn = false
     }
 
-    fun listTrips() : List<String> {
+    fun listTrips() : List<Pair<String, Trip>> {
         verifyStatus()
-        val tripNames: MutableList<String> = mutableListOf()
+        val tripNames: MutableList<Pair<String, Trip>> = mutableListOf()
 
         for (trip in this.trips) {
-            tripNames.add(trip.getTripName())
+            tripNames.add(Pair(trip.getTripName(), trip))
         }
 
         return tripNames.toList()

@@ -63,7 +63,7 @@ internal class UserTest {
 
         assertEquals(expected = expectedTrips.size, actual = trips.size)
         for (i in trips.indices) {
-            assertEquals(expectedTrips[i], actual = trips[i])
+            assertEquals(expectedTrips[i], actual = trips[i].first)
         }
     }
 }

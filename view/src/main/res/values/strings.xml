@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Roam.io</string>
+    <string name="title_activity_trip_settings">TripSettings</string>
+    <string name="title_activity_home">Home</string>
 </resources>
