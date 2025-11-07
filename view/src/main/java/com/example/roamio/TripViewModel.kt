@@ -57,6 +57,9 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
 
     var dayEvents by mutableStateOf(model.getDayEvents(trip, displayDate))
 
+    suspend fun getAiSuggestion() : Boolean {
+        return model.suggestAIEvent(trip.id, displayDate)
+    }
     fun displayNextDay() {
         val tmp = displayDate.plusDays(1)
         if (trip.endDate.equals(tmp) || trip.endDate.isAfter(tmp)) {
@@ -75,7 +78,7 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
 
     override fun update() {
         trip = model.getTrip(trip.id) ?: trip
-
+        dayEvents = model.getDayEvents(trip, displayDate)
         // todo: deal with edge case where display date is no longer valid after update
     }
 }
