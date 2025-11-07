@@ -15,6 +15,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,13 @@ class HomeView (val model: Model) : Screen {
             Column {
                 TripList(navigator)
                 LogoutButton(onClickLogout)
+            }
+        }
+
+        DisposableEffect(viewModel) {
+            model.attach(viewModel)
+            onDispose {
+                model.detach(viewModel)
             }
         }
     }

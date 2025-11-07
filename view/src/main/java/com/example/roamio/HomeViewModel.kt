@@ -36,11 +36,18 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.example.domain.Model
+import com.example.domain.Subscriber
 import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 
-class HomeViewModel (val model: Model) {
-    val trips = mutableStateListOf<Pair<String, Trip>>().apply {
+class HomeViewModel (val model: Model) : Subscriber() {
+    var trips = mutableStateListOf<Pair<String, Trip>>().apply {
         addAll(model.listUserTrips())  // now each Pair is an element
+    }
+
+    override fun update() {
+        trips = mutableStateListOf<Pair<String, Trip>>().apply {
+            addAll(model.listUserTrips())  // now each Pair is an element
+        }
     }
 }
