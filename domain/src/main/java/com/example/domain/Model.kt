@@ -74,6 +74,15 @@ class Model : Publisher() {
         return trip.updateTripName(newName)
     }
 
+    fun getDayEvents(trip: Trip, date: LocalDate) : List<Event> {
+        val eventIds = trip.getEventIdsByDay(date)
+        val eventsForDay: List<Event> = eventIds
+            .mapNotNull { id -> events[id] }  // look up each Event, skip missing IDs
+            .toMutableList()
+
+        return eventsForDay
+    }
+
     // TODO: need to test (integration)
     fun suggestAIEvent(tripId: UUID, date: LocalDate): Boolean {
         if (!isAiEnabled) {
@@ -90,10 +99,7 @@ class Model : Publisher() {
             return false
         }
 
-        val eventIds = trip.getEventIdsByDay(date)
-        val eventsForDay: List<Event> = eventIds
-            .mapNotNull { id -> events[id] }  // look up each Event, skip missing IDs
-            .toMutableList()
+        val eventsForDay = getDayEvents(trip, date)
 
         try {
             addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, eventsForDay, date, tripId))

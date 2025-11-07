@@ -50,12 +50,33 @@ import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 import java.util.UUID
 
-class TripViewModel (val model: Model, var trip: Trip) : Subscriber() {
-    val tripId: UUID = trip.id
-    var name by mutableStateOf(trip.name)
+class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
+    var trip by mutableStateOf(tripInput)
+
+    var displayDate by mutableStateOf(trip.startDate)
+
+    var dayEvents by mutableStateOf(model.getDayEvents(trip, displayDate))
+
+    fun displayNextDay() {
+        val tmp = displayDate.plusDays(1)
+        if (trip.endDate.equals(tmp) || trip.endDate.isAfter(tmp)) {
+            displayDate = tmp
+            dayEvents = model.getDayEvents(trip, displayDate)
+        }
+    }
+
+    fun displayBackDay() {
+        val tmp = displayDate.minusDays(1)
+        if (trip.startDate.equals(tmp) || trip.startDate.isEqual(tmp)) {
+            displayDate = tmp
+            dayEvents = model.getDayEvents(trip, displayDate)
+        }
+    }
 
     override fun update() {
-        // TO-DO
+        trip = model.getTrip(trip.id) ?: trip
+
+        // todo: deal with edge case where display date is no longer valid after update
     }
 }
 
