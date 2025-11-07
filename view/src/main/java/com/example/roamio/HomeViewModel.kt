@@ -39,15 +39,20 @@ import com.example.domain.Model
 import com.example.domain.Subscriber
 import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
+import kotlin.Pair
+import kotlin.String
+import kotlin.collections.List
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 class HomeViewModel (val model: Model) : Subscriber() {
-    var trips = mutableStateListOf<Pair<String, Trip>>().apply {
-        addAll(model.listUserTrips())  // now each Pair is an element
+    var trips by mutableStateOf(model.listUserTrips())
+
+    fun createTrip() {
+        model.createTrip()
     }
 
     override fun update() {
-        trips = mutableStateListOf<Pair<String, Trip>>().apply {
-            addAll(model.listUserTrips())  // now each Pair is an element
-        }
+        trips = model.listUserTrips()
     }
 }

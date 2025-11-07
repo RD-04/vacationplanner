@@ -41,7 +41,7 @@ class Model : Publisher() {
         return user.loggedIn
     }
 
-    fun listUserTrips(): List<Pair<String, Trip>> {
+    fun listUserTrips(): List<Trip> {
         return user.listTrips()
     }
 
@@ -55,12 +55,14 @@ class Model : Publisher() {
 
     fun createTrip(
         name: String = "Default Trip",
-        primaryUserId: UUID,
+        primaryUserId: UUID = user.id,
         startDate: LocalDate = LocalDate.now(),
         endDate : LocalDate = LocalDate.now(),
         tripProperties: TripProperties = TripProperties()): Trip {
         val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
         trips[trip.id] = trip
+        user.addTrip(trip)
+        notifySubscribers()
         return trip
     }
 
@@ -81,6 +83,13 @@ class Model : Publisher() {
             .toMutableList()
 
         return eventsForDay
+    }
+
+    // make longer from end as temp solution. todo: extend arbitrary date modification
+    fun increaseTripLength(tripId: UUID) {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        trip.updateDates(trip.startDate, trip.endDate.plusDays(1))
+        notifySubscribers()
     }
 
     // TODO: need to test (integration)

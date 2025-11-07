@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Settings
 //import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +46,8 @@ import com.example.domain.Trip
 import com.example.domain.Model
 import com.example.roamio.ui.theme.RoamioTheme
 import java.util.UUID
+
+
 
 class TripSettingsView (val model: Model, trip: Trip): Screen {
 
@@ -75,10 +80,42 @@ class TripSettingsView (val model: Model, trip: Trip): Screen {
             Spacer(modifier = Modifier.height(64.dp))
             Members(viewModel.members)
             Spacer(modifier = Modifier.height(64.dp))
-            Headers(title = "Trip Dates")
+            TripDates()
+            IncreaseTripLengthButton()
         }
     }
 
+    @Composable
+    fun TripDates() {
+        val dates = generateSequence(viewModel.startDate) { current ->
+            val next = current.plusDays(1)
+            if (next.isAfter(viewModel.endDate)) null else next
+        }
+
+        Headers(title = "Trip Dates")
+
+        dates.forEach { date ->
+            Text(text = date.toString())
+        }
+    }
+
+    @Composable
+    fun IncreaseTripLengthButton() {
+        val onButtonClick = {
+            viewModel.increaseTripLength()
+        }
+
+        IconButton(
+            onClick = onButtonClick,
+            modifier = Modifier
+        ) {
+            Icon(
+                imageVector = Icons.Default.AddCircle,
+                contentDescription = "Increase length of trip",
+                tint = MaterialTheme.colorScheme.primary // optional color
+            )
+        }
+    }
 
     @Composable
     fun PageTitle() {

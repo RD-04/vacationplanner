@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +68,8 @@ class TripView (val model: Model, trip: Trip): Screen {
                 Headers(viewModel.trip.name)
                 Row {
                     tripSettingsButton(navigator)
+                    backDayButton()
+                    forwardDayButton()
                 }
                 displayDay(navigator)
             }
@@ -102,12 +105,16 @@ class TripView (val model: Model, trip: Trip): Screen {
 
     @Composable
     fun backDayButton() {
-
+        IconButton(onClick = { viewModel.displayBackDay() }) {
+            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+        }
     }
 
     @Composable
     fun forwardDayButton() {
-
+        IconButton(onClick = { viewModel.displayNextDay() }) {
+            Icon(Icons.Default.ArrowForward, contentDescription = "Forward")
+        }
     }
 
     @Composable
