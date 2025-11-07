@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,7 +63,7 @@ class HomeView (val model: Model) : Screen {
             Spacer(modifier = Modifier.height(16.dp))
             viewModel.trips.forEach {
                 val onClickTrip = {
-                    navigator.push(TripSettings(it.second))
+                    navigator.push(TripSettingsView(model, it.second))
                 }
 
                 TripButton(name = it.first, onClickTrip)
@@ -150,5 +152,15 @@ fun GreetingPreview2() {
             home.LogoutButton(onClick = {})
         }
     }
+}
+
+// global
+@Composable
+fun Headers(title: String) {
+    Text (
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold
+    )
 }
 
