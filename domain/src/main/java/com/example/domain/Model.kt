@@ -41,6 +41,14 @@ class Model {
         return user.loggedIn
     }
 
+    fun listUserTrips(): List<Pair<String, Trip>> {
+        return user.listTrips()
+    }
+
+    fun logout() {
+        user.logout()
+    }
+
     fun createTrip(
         name: String = "Default Trip",
         primaryUserId: UUID,

@@ -79,7 +79,7 @@ class LoginView(val model: Model): Screen {
             Spacer(modifier = Modifier.height(32.dp))
             LoginButton(onClick = {
                 if (viewModel.login()) {
-                    navigator.push(Home(model.user)) // todo: should only be passing around model, not users
+                    navigator.push(HomeView(model))
                 } else {
                     Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
                 }

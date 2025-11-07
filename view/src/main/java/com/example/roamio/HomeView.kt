@@ -1,0 +1,154 @@
+package com.example.roamio
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import com.example.domain.Model
+import com.example.roamio.ui.theme.RoamioTheme
+import kotlin.collections.forEach
+
+class HomeView (val model: Model) : Screen {
+
+    val viewModel = HomeViewModel(model)
+
+    @Composable
+    override fun Content() {
+        val navigator = LocalNavigator.currentOrThrow
+
+        val onClickLogout = {
+            model.logout()
+            navigator.popUntilRoot()
+        }
+
+        RoamioTheme {
+            Column {
+                TripList(navigator)
+                LogoutButton(onClickLogout)
+            }
+        }
+    }
+
+    @Composable
+    fun TripList(navigator: Navigator) {
+        Column (
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(40.dp))
+            Headers(title = "Trips")
+            Spacer(modifier = Modifier.height(16.dp))
+            viewModel.trips.forEach {
+                val onClickTrip = {
+                    navigator.push(TripSettings(it.second))
+                }
+
+                TripButton(name = it.first, onClickTrip)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
+    @Composable
+    fun TripButton(name: String, onClick: () -> Unit) {
+        Row (
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_background), // Replace with actual image
+                contentDescription = "Profile picture of $name",
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+            )
+
+            Button(
+                onClick = onClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = Color.Black
+                )
+            ) {
+                Text(text = name, fontSize = 18.sp)
+            }
+        }
+
+    }
+
+    @Composable
+    fun TripListMock(onClick: () -> Unit) {
+        val trips = mutableListOf<String>("Japan", "Italy", "Peru")
+
+        Column (
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(40.dp))
+            Headers(title = "Trips")
+            Spacer(modifier = Modifier.height(16.dp))
+            trips.forEach {
+                TripButton(name = it, onClick)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
+    @Composable
+    fun LogoutButton(onClick: () -> Unit) {
+
+        Button(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Black,
+                contentColor = Color.White
+            )
+        ) {
+            Text(text = "Logout", fontSize = 18.sp)
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun GreetingPreview2() {
+    val model = Model()
+    model.login("admin", "1234")
+    val home = HomeView(model)
+
+    RoamioTheme {
+        Column {
+            home.TripListMock(onClick = {})
+            home.LogoutButton(onClick = {})
+        }
+    }
+}
+
