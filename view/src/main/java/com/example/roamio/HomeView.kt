@@ -71,7 +71,7 @@ class HomeView (val model: Model) : Screen {
             Spacer(modifier = Modifier.height(16.dp))
             viewModel.trips.forEach {
                 val onClickTrip = {
-                    navigator.push(TripSettingsView(model, it.second))
+                    navigator.push(TripView(model, it.second))
                 }
 
                 TripButton(name = it.first, onClickTrip)

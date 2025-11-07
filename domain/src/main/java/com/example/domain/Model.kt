@@ -175,6 +175,8 @@ class Model : Publisher() {
         
         // Add event to trip
         trip.addEventToTrip(eventId, date)
+
+        notifySubscribers()
     }
     
     private fun createAccommodationEvent(
