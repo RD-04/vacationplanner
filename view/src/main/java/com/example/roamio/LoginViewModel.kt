@@ -34,17 +34,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.User
 import com.example.domain.Model
+import com.example.domain.Subscriber
 import com.example.roamio.ui.theme.RoamioTheme
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 
-class LoginViewModel(val model: Model) {
+class LoginViewModel(val model: Model) : Subscriber() {
     var username by mutableStateOf("")
 
     var password by mutableStateOf("")
 
     fun login(): Boolean {
         return model.login(username, password)
+    }
+
+    override fun update(){
+        // doesn't need to do anything
     }
 }
