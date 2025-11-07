@@ -16,6 +16,7 @@ class Model {
         const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
     }
 
+    var user: User = User()
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
 
@@ -32,6 +33,12 @@ class Model {
         } else {
             null
         }
+    }
+
+    fun login(username: String, password: String): Boolean {
+        user = User(username, password)
+
+        return user.loggedIn
     }
 
     fun createTrip(

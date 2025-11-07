@@ -43,4 +43,8 @@ class LoginViewModel(val model: Model) {
     var username by mutableStateOf("")
 
     var password by mutableStateOf("")
+
+    fun login(): Boolean {
+        return model.login(username, password)
+    }
 }

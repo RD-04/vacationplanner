@@ -325,4 +325,18 @@ class ModelTest {
         val eventIds2 = trip.getEventIds()
         assertTrue(eventIds2.size == 2)
     }
+
+    // relies on User logic
+    @Test
+    fun loginUserSuccess() {
+        val model = Model()
+        assertTrue(model.login("admin", password = "1234"))
+    }
+
+    // relies on User logic
+    @Test
+    fun loginUserFail() {
+        val model = Model()
+        assertFalse(model.login("jeff", password = "avery"))
+    }
 }

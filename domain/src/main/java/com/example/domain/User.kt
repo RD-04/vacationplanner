@@ -2,7 +2,8 @@ package com.example.domain
 
 import java.util.UUID
 
-class User(username : String, password : String) {
+// TODO: should populate proper fields from db
+class User(username : String = "username", password : String = "password") {
     val trips: MutableList<Trip> = mutableListOf()
     val id: UUID = UUID.randomUUID()
 

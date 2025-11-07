@@ -39,7 +39,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 
-class LoginView(model: Model): Screen {
+class LoginView(val model: Model): Screen {
     val viewModel = LoginViewModel(model)
 
     @Composable
@@ -78,9 +78,8 @@ class LoginView(model: Model): Screen {
             LoginField(value = viewModel.password, onValueChange = { viewModel.password = it }, placeholder = "Password", isPassword = true)
             Spacer(modifier = Modifier.height(32.dp))
             LoginButton(onClick = {
-                val user = User(viewModel.username, viewModel.password)
-                if (user.loggedIn) {
-                    navigator.push(Home(user))
+                if (viewModel.login()) {
+                    navigator.push(Home(model.user)) // todo: should only be passing around model, not users
                 } else {
                     Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
                 }
@@ -110,7 +109,6 @@ class LoginView(model: Model): Screen {
         )
         Divider(color = Color.Gray, thickness = 1.dp)
     }
-
 
     @Composable
     fun LoginButton(onClick: () -> Unit) {
