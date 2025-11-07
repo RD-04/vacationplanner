@@ -45,15 +45,25 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.example.domain.Model
+import com.example.domain.Subscriber
 import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 import java.util.UUID
 
-class TripSettingsViewModel (val model: Model, trip: Trip) {
+class TripSettingsViewModel (val model: Model, trip: Trip) : Subscriber() {
     val tripId: UUID = trip.id
     var name by mutableStateOf(trip.name)
-    val members = mutableStateListOf<UUID>().apply {
+    var members = mutableStateListOf<UUID>().apply {
         addAll(trip.getUserIds())
+    }
+
+    override fun update() {
+        val trip = model.getTrip(tripId)
+
+        name = trip?.name ?: name
+        members = mutableStateListOf<UUID>().apply {
+            addAll(trip?.getUserIds() ?: emptyList())
+        }
     }
 }
 

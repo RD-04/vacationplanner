@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,13 @@ class TripSettingsView (val model: Model, trip: Trip): Screen {
             Spacer(modifier = Modifier.height(16.dp))
             PageTitle()
             SettingsPage()
+        }
+
+        DisposableEffect(viewModel) {
+            model.attach(viewModel)
+            onDispose {
+                model.detach(viewModel)
+            }
         }
     }
 
