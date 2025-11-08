@@ -2,7 +2,8 @@ package com.example.domain
 
 import java.util.UUID
 
-class User(username : String, password : String) {
+// TODO: should populate proper fields from db
+class User(username : String = "username", password : String = "password") {
     val trips: MutableList<Trip> = mutableListOf()
     val id: UUID = UUID.randomUUID()
 
@@ -12,10 +13,6 @@ class User(username : String, password : String) {
         if (username == "admin" && password == "1234") {
             // TODO: remove hard-coded default trip add
             this.loggedIn = true
-            createTrip()
-            createTrip("Trip to MC")
-            createTrip("Trip to M3")
-            createTrip("Trip to DC")
         }
     }
 
@@ -40,14 +37,13 @@ class User(username : String, password : String) {
         this.loggedIn = false
     }
 
-    fun listTrips() : List<Pair<String, Trip>> {
+    fun addTrip(trip: Trip) {
+        trips.add(trip)
+    }
+
+    fun listTrips() : List<Trip> {
         verifyStatus()
-        val tripNames: MutableList<Pair<String, Trip>> = mutableListOf()
 
-        for (trip in this.trips) {
-            tripNames.add(Pair(trip.getTripName(), trip))
-        }
-
-        return tripNames.toList()
+        return trips.toList()
     }
 }

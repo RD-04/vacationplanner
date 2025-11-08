@@ -8,7 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.collections.get
 
 
-class Model {
+class Model : Publisher() {
     companion object {
         // When allowing for AI features, change the comment to use the real key
         //const val OPENAPI_KEY: String = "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"
@@ -16,6 +16,7 @@ class Model {
         const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
     }
 
+    var user: User = User()
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
 
@@ -34,14 +35,34 @@ class Model {
         }
     }
 
+    fun login(username: String, password: String): Boolean {
+        user = User(username, password)
+
+        return user.loggedIn
+    }
+
+    fun listUserTrips(): List<Trip> {
+        return user.listTrips()
+    }
+
+    fun getTrip(id: UUID): Trip? {
+        return trips[id]
+    }
+
+    fun logout() {
+        user.logout()
+    }
+
     fun createTrip(
         name: String = "Default Trip",
-        primaryUserId: UUID,
+        primaryUserId: UUID = user.id,
         startDate: LocalDate = LocalDate.now(),
         endDate : LocalDate = LocalDate.now(),
         tripProperties: TripProperties = TripProperties()): Trip {
         val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
         trips[trip.id] = trip
+        user.addTrip(trip)
+        notifySubscribers()
         return trip
     }
 
@@ -53,6 +74,22 @@ class Model {
     fun updateTripName(tripId: UUID, newName: String): String {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         return trip.updateTripName(newName)
+    }
+
+    fun getDayEvents(trip: Trip, date: LocalDate) : List<Event> {
+        val eventIds = trip.getEventIdsByDay(date)
+        val eventsForDay: List<Event> = eventIds
+            .mapNotNull { id -> events[id] }  // look up each Event, skip missing IDs
+            .toMutableList()
+
+        return eventsForDay
+    }
+
+    // make longer from end as temp solution. todo: extend arbitrary date modification
+    fun increaseTripLength(tripId: UUID) {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        trip.updateDates(trip.startDate, trip.endDate.plusDays(1))
+        notifySubscribers()
     }
 
     // TODO: need to test (integration)
@@ -71,10 +108,7 @@ class Model {
             return false
         }
 
-        val eventIds = trip.getEventIdsByDay(date)
-        val eventsForDay: List<Event> = eventIds
-            .mapNotNull { id -> events[id] }  // look up each Event, skip missing IDs
-            .toMutableList()
+        val eventsForDay = getDayEvents(trip, date)
 
         try {
             addEvent(aiAssistant!!.recommendEvent(trip.tripProperties, eventsForDay, date, tripId))
@@ -156,6 +190,8 @@ class Model {
         
         // Add event to trip
         trip.addEventToTrip(eventId, date)
+
+        notifySubscribers()
     }
     
     private fun createAccommodationEvent(

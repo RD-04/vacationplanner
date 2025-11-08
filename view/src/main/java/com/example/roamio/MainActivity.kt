@@ -42,117 +42,16 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.example.domain.User
+import com.example.domain.Model
 import com.example.roamio.ui.theme.RoamioTheme
-
-
 class MainActivity : ComponentActivity() {
+    val model = Model()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            Navigator(Login())
+            Navigator(LoginView(model))
         }
-    }
-}
-
-class Login: Screen {
-    @Composable
-    override fun Content() {
-        RoamioTheme {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.White
-            ) { innerPadding ->
-                LoginScreen(modifier = Modifier.padding(innerPadding))
-            }
-        }
-    }
-
-}
-
-
-@Composable
-fun LoginScreen(modifier: Modifier = Modifier) {
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-
-    val context = LocalContext.current
-    val navigator = LocalNavigator.currentOrThrow
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = "Roam.io",
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.padding(bottom = 64.dp)
-        )
-
-        LoginField(value = username, onValueChange = { username = it }, placeholder = "Username")
-        Spacer(modifier = Modifier.height(16.dp))
-        LoginField(value = password, onValueChange = { password = it }, placeholder = "Password", isPassword = true)
-        Spacer(modifier = Modifier.height(32.dp))
-        LoginButton(onClick = {
-            val user = User(username, password)
-            if (user.loggedIn) {
-                navigator.push(Home(user))
-            } else {
-                Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
-            }
-        })
-    }
-}
-
-@Composable
-fun LoginField(value: String, onValueChange: (String) -> Unit, placeholder: String, isPassword: Boolean = false) {
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(5.dp),
-        textStyle = TextStyle(fontSize = 18.sp, color = Color.Black),
-        singleLine = true,
-        visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-        decorationBox = { innerTextField ->
-            Box(modifier = Modifier.padding(vertical = 12.dp)) {
-                if (value.isEmpty()) {
-                    Text(text = placeholder, color = Color.Gray, fontSize = 18.sp)
-                }
-                innerTextField()
-            }
-        }
-    )
-    Divider(color = Color.Gray, thickness = 1.dp)
-}
-
-
-@Composable
-fun LoginButton(onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(50.dp),
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Black,
-            contentColor = Color.White
-        )
-    ) {
-        Text(text = "Login", fontSize = 18.sp)
-    }
-}
-
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    RoamioTheme {
-        LoginScreen()
     }
 }
