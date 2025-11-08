@@ -46,6 +46,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 class HomeViewModel (val model: Model) : Subscriber() {
+
+    var name by mutableStateOf(model.user.name)
     var trips by mutableStateOf(model.listUserTrips())
 
     fun createTrip() {

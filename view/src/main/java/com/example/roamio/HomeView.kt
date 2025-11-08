@@ -25,6 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -36,6 +40,9 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.example.domain.Model
 import com.example.roamio.ui.theme.RoamioTheme
 import kotlin.collections.forEach
+import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.googlefonts.Font
+
 
 class HomeView (val model: Model) : Screen {
 
@@ -50,8 +57,20 @@ class HomeView (val model: Model) : Screen {
             navigator.popUntilRoot()
         }
 
+        val italiana = FontFamily(Font(R.font.italiana))
+
         RoamioTheme {
             Column {
+                Spacer(modifier = Modifier.height(36.dp))
+                Row {
+                    Text("Welcome Jeffrey Avery", style = TextStyle(
+                        fontSize = 24.sp,
+                        fontFamily = italiana,
+                        fontWeight = FontWeight.Normal,
+                    )
+                    )
+                }
+
                 TripList(navigator)
                 LogoutButton(onClickLogout)
             }

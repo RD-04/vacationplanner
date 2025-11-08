@@ -6,6 +6,7 @@ import java.util.UUID
 class User(username : String = "username", password : String = "password") {
     val trips: MutableList<Trip> = mutableListOf()
     val id: UUID = UUID.randomUUID()
+    var name = "Default User" // todo: populate from db
 
     var loggedIn: Boolean = false
 
