@@ -35,6 +35,11 @@ class Model : Publisher() {
         }
     }
 
+    fun updateNameOfUser(name: String) {
+        user.name = name
+        notifySubscribers()
+    }
+
     fun login(username: String, password: String): Boolean {
         user = User(username, password)
 

@@ -56,5 +56,6 @@ class HomeViewModel (val model: Model) : Subscriber() {
 
     override fun update() {
         trips = model.listUserTrips()
+        name = model.user.name
     }
 }

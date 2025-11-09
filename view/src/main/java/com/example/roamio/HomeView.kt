@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -61,14 +62,18 @@ class HomeView (val model: Model) : Screen {
 
         RoamioTheme {
             Column {
-                Spacer(modifier = Modifier.height(36.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Row {
-                    Text("Welcome Jeffrey Avery", style = TextStyle(
+                    Text("Welcome " + viewModel.name, style = TextStyle(
                         fontSize = 24.sp,
                         fontFamily = italiana,
                         fontWeight = FontWeight.Normal,
+                        ),
+                        modifier = Modifier.padding(16.dp)
                     )
-                    )
+
+                    Spacer(modifier = Modifier.weight(1f))
+                    userSettingsButton(navigator)
                 }
 
                 TripList(navigator)
@@ -85,14 +90,33 @@ class HomeView (val model: Model) : Screen {
     }
 
     @Composable
+    fun userSettingsButton(navigator: Navigator) {
+        val onButtonClick = {
+            navigator.push(UserSettingsView(model))
+        }
+
+        IconButton(
+            onClick = onButtonClick,
+            modifier = Modifier
+        ) {
+            Icon(
+                imageVector = Icons.Default.Settings, // Material Design settings icon
+                contentDescription = "Settings",
+                tint = MaterialTheme.colorScheme.primary // optional color
+            )
+        }
+    }
+
+    @Composable
     fun TripList(navigator: Navigator) {
+        Spacer(modifier = Modifier.height(40.dp))
+        Row {
+            Headers(title = "Trips")
+            AddTripButton()
+        }
         Column (
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(40.dp))
-            Headers(title = "Trips")
-            Spacer(modifier = Modifier.height(16.dp))
-            AddTripButton()
             Spacer(modifier = Modifier.height(40.dp))
             viewModel.trips.forEach {
                 val onClickTrip = {
