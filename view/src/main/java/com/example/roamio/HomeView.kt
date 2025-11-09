@@ -1,6 +1,7 @@
 package com.example.roamio
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -80,6 +82,8 @@ class HomeView (val model: Model) : Screen {
                     Spacer(modifier = Modifier.weight(1f))
                     userSettingsButton(navigator)
                 }
+
+                CenteredImageHorizontal()
 
                 TripList(navigator)
                 LogoutButton(onClickLogout)
@@ -207,6 +211,23 @@ class HomeView (val model: Model) : Screen {
                 imageVector = Icons.Default.AddCircle,
                 contentDescription = "Create a default trip",
                 tint = MaterialTheme.colorScheme.primary // optional color
+            )
+        }
+    }
+
+    @Composable
+    fun CenteredImageHorizontal() {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth() // Fill the width only
+                .padding(top = 16.dp), // Optional top padding
+            contentAlignment = Alignment.TopCenter // Center horizontally
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.banner),
+                contentDescription = "Centered Square Image",
+                modifier = Modifier.size(360.dp), // Fixed size for square
+                contentScale = ContentScale.Crop
             )
         }
     }
