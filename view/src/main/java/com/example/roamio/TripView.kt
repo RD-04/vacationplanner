@@ -157,6 +157,10 @@ class TripView (val model: Model, trip: Trip): Screen {
 
     val viewModel = TripViewModel(model, trip)
 
+    init {
+        model.attach(viewModel)
+    }
+
     @Composable
     override fun Content() {
 
@@ -165,7 +169,8 @@ class TripView (val model: Model, trip: Trip): Screen {
         RoamioTheme {
             Spacer(modifier = Modifier.height(16.dp))
             Column {
-                    IconButton(onClick = { navigator.pop() }) {
+                    IconButton(onClick = { model.detach(viewModel)
+                        navigator.pop() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 Headers(viewModel.trip.name)
@@ -176,13 +181,6 @@ class TripView (val model: Model, trip: Trip): Screen {
                     getAiSuggestionButton()
                 }
                 displayDay(navigator)
-            }
-        }
-
-        DisposableEffect(viewModel) {
-            model.attach(viewModel)
-            onDispose {
-                model.detach(viewModel)
             }
         }
     }

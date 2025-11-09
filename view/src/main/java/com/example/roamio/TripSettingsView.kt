@@ -53,19 +53,16 @@ class TripSettingsView (val model: Model, trip: Trip): Screen {
 
     val viewModel = TripSettingsViewModel(model, trip)
 
+    init {
+        model.attach(viewModel)
+    }
+
     @Composable
     override fun Content() {
         RoamioTheme {
             Spacer(modifier = Modifier.height(16.dp))
             PageTitle()
             SettingsPage()
-        }
-
-        DisposableEffect(viewModel) {
-            model.attach(viewModel)
-            onDispose {
-                model.detach(viewModel)
-            }
         }
     }
 
@@ -127,7 +124,9 @@ class TripSettingsView (val model: Model, trip: Trip): Screen {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { navigator.pop() }) {
+                IconButton(onClick = {
+                    model.detach(viewModel)
+                    navigator.pop() }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                 }
                 Text(

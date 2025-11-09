@@ -59,6 +59,10 @@ class UserSettingsView (val model: Model): Screen {
 
     val viewModel = UserSettingsViewModel(model)
 
+    init {
+        model.attach(viewModel)
+    }
+
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
@@ -73,13 +77,6 @@ class UserSettingsView (val model: Model): Screen {
                 textFieldConfirmButton(onClick = {viewModel.updateName()})
             }
         }
-
-        DisposableEffect(viewModel) {
-            model.attach(viewModel)
-            onDispose {
-                model.detach(viewModel)
-            }
-        }
     }
 
     @Composable
@@ -92,7 +89,8 @@ class UserSettingsView (val model: Model): Screen {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { navigator.pop() }) {
+                IconButton(onClick = { model.detach(viewModel)
+                    navigator.pop() }) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                 }
                 Text(

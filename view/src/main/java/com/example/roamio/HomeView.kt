@@ -49,12 +49,17 @@ class HomeView (val model: Model) : Screen {
 
     val viewModel = HomeViewModel(model)
 
+    init {
+        model.attach(viewModel)
+    }
+
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
 
         val onClickLogout = {
             model.logout()
+            model.detach(viewModel)
             navigator.popUntilRoot()
         }
 
@@ -78,13 +83,6 @@ class HomeView (val model: Model) : Screen {
 
                 TripList(navigator)
                 LogoutButton(onClickLogout)
-            }
-        }
-
-        DisposableEffect(viewModel) {
-            model.attach(viewModel)
-            onDispose {
-                model.detach(viewModel)
             }
         }
     }

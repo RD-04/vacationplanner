@@ -45,6 +45,10 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 class LoginView(val model: Model): Screen {
     val viewModel = LoginViewModel(model)
 
+    init {
+        model.attach(viewModel)
+    }
+
     @Composable
     override fun Content() {
         RoamioTheme {
@@ -53,13 +57,6 @@ class LoginView(val model: Model): Screen {
                 containerColor = Color.White
             ) { innerPadding ->
                 LoginScreen(modifier = Modifier.padding(innerPadding))
-            }
-        }
-
-        DisposableEffect(viewModel) {
-            model.attach(viewModel)
-            onDispose {
-                model.detach(viewModel)
             }
         }
     }
