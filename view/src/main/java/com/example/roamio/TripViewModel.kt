@@ -76,12 +76,33 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
         }
     }
 
+    fun addEvent(
+        type: String,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean = false,
+        additionalParams: Map<String, Any>
+    ) {
+        model.addEvent(
+            eventId = UUID.randomUUID(),
+            tripId = trip.id,
+            type = type,
+            eventSource = "confirmed",
+            name = name,
+            description = description,
+            location = location,
+            cost = cost,
+            isBooked = isBooked,
+            date = displayDate,
+            additionalParams = additionalParams
+        )
+    }
+
     override fun update() {
         trip = model.getTrip(trip.id) ?: trip
         dayEvents = model.getDayEvents(trip, displayDate)
         // todo: deal with edge case where display date is no longer valid after update
     }
 }
-
-
-
