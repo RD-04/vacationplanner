@@ -2,20 +2,24 @@ package com.example.roamio
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,22 +29,17 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,13 +58,15 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.example.domain.Activity
+import com.example.domain.Event
+import com.example.domain.Food
 import com.example.domain.Model
+import com.example.domain.Transport
 import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class TripView(private val model: Model, private val trip: Trip) : Screen {
@@ -73,7 +77,6 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         model.attach(viewModel)
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
@@ -122,7 +125,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             Spacer(modifier = Modifier.height(16.dp))
             DateNavigator(viewModel)
             Spacer(modifier = Modifier.height(16.dp))
-            Timeline()
+            Timeline(viewModel)
         }
     }
 
@@ -185,20 +188,31 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun Timeline() {
+    fun Timeline(viewModel: TripViewModel) {
+        val eventsByHour = viewModel.dayEvents.groupBy {
+            when (it) {
+                is Activity -> it.startDateTime.hour
+                is Transport -> it.startDateTime.hour
+                is Food -> it.startDateTime.hour
+                else -> -1 // Group others in a way they won't be displayed in the 0-23 hour timeline
+            }
+        }
+
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             items(24) { hour ->
-                HourTimeline(hour = hour)
+                HourTimeline(hour = hour, events = eventsByHour[hour] ?: emptyList())
             }
         }
     }
 
     @Composable
-    fun HourTimeline(hour: Int) {
-        Row(modifier = Modifier.height(80.dp)) {
+    fun HourTimeline(hour: Int, events: List<Event>) {
+        Row(modifier = Modifier.defaultMinSize(minHeight = 80.dp)) {
             Text(
                 text = String.format("%02d:00", hour),
-                modifier = Modifier.width(70.dp).padding(end = 10.dp),
+                modifier = Modifier
+                    .width(70.dp)
+                    .padding(end = 10.dp, top = 4.dp),
                 fontSize = 12.sp,
                 color = Color.Gray,
                 textAlign = TextAlign.End,
@@ -209,16 +223,50 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     .fillMaxHeight()
                     .width(1.dp)
             )
-            // Where events will go
-            Box(modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp)) {
-                // Events for this hour would be placed here
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp, bottom = 16.dp)
+            ) {
+                events.forEach { event ->
+                    EventItem(event)
+                }
             }
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun EventItem(event: Event) {
+        val formatter = DateTimeFormatter.ofPattern("HH:mm")
+        val timeText = when (event) {
+            is Activity -> "${event.startDateTime.format(formatter)} - ${event.endDateTime.format(formatter)}"
+            is Transport -> "${event.startDateTime.format(formatter)} - ${event.endDateTime.format(formatter)}"
+            is Food -> "${event.startDateTime.format(formatter)} - ${event.endDateTime.format(formatter)}"
+            else -> ""
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(text = event.name, fontWeight = FontWeight.Bold)
+                if (timeText.isNotBlank()) {
+                    Text(
+                        text = timeText,
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                }
+                Text(text = event.location, fontSize = 12.sp, color = Color.Gray)
+            }
+        }
+    }
+
     @Composable
     fun AddEventModal(onDismiss: () -> Unit, viewModel: TripViewModel) {
         var eventType by remember { mutableStateOf("Activity") }
@@ -226,13 +274,12 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         var eventDescription by remember { mutableStateOf("") }
         var eventLocation by remember { mutableStateOf("") }
         var eventCost by remember { mutableStateOf("") }
-        var startDate by remember { mutableStateOf<LocalDate?>(null) }
-        var startTime by remember { mutableStateOf<String?>(null) }
-        var endDate by remember { mutableStateOf<LocalDate?>(null) }
-        var endTime by remember { mutableStateOf<String?>(null) }
-        var activityType by remember { mutableStateOf("") }
-        var checkInDate by remember { mutableStateOf<LocalDate?>(null) }
-        var checkOutDate by remember { mutableStateOf<LocalDate?>(null) }
+        var startTime by remember { mutableStateOf("") }
+        var endTime by remember { mutableStateOf("") }
+        var checkInDate by remember { mutableStateOf("") }
+        var checkOutDate by remember { mutableStateOf("") }
+        var checkInTime by remember { mutableStateOf("") }
+        var checkOutTime by remember { mutableStateOf("") }
         var transportType by remember { mutableStateOf("") }
         var departureLocation by remember { mutableStateOf("") }
         var arrivalLocation by remember { mutableStateOf("") }
@@ -240,18 +287,28 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         var expanded by remember { mutableStateOf(false) }
         val eventTypes = listOf("Activity", "Accommodation", "Transport", "Food")
 
-        var showStartDatePicker by remember { mutableStateOf(false) }
-        var showStartTimePicker by remember { mutableStateOf(false) }
-        var showEndDatePicker by remember { mutableStateOf(false) }
-        var showEndTimePicker by remember { mutableStateOf(false) }
-        var showCheckInDatePicker by remember { mutableStateOf(false) }
-        var showCheckOutDatePicker by remember { mutableStateOf(false) }
+        val focusManager = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
 
         AlertDialog(
-            onDismissRequest = onDismiss,
+            onDismissRequest = {
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
+                onDismiss()
+            },
+            modifier = Modifier.pointerInput(Unit) {
+                detectTapGestures(onTap = {
+                    focusManager.clearFocus(force = true)
+                    keyboard?.hide()
+                })
+            },
             title = { Text("Add Event") },
             text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .imePadding() // keep content above the keyboard
+                ) {
                     Box {
                         OutlinedTextField(
                             value = eventType,
@@ -278,6 +335,8 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                     onClick = {
                                         eventType = type
                                         expanded = false
+                                        focusManager.clearFocus()
+                                        keyboard?.hide()
                                     }
                                 )
                             }
@@ -311,49 +370,19 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
 
                     when (eventType) {
                         "Activity", "Transport", "Food" -> {
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                OutlinedTextField(
-                                    value = startDate?.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) ?: "",
-                                    onValueChange = {}, 
-                                    label = { Text("Start Date") },
-                                    readOnly = true,
-                                    modifier = Modifier.weight(1f).clickable { showStartDatePicker = true }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                OutlinedTextField(
-                                    value = startTime ?: "",
-                                    onValueChange = {},
-                                    label = { Text("Start Time") },
-                                    readOnly = true,
-                                    modifier = Modifier.weight(1f).clickable { showStartTimePicker = true }
-                                )
-                            }
+                            OutlinedTextField(
+                                value = startTime,
+                                onValueChange = { startTime = it },
+                                label = { Text("Start Time (yyyy-MM-dd HH:mm)") }
+                            )
                             Spacer(modifier = Modifier.height(8.dp))
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                OutlinedTextField(
-                                    value = endDate?.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) ?: "",
-                                    onValueChange = {},
-                                    label = { Text("End Date") },
-                                    readOnly = true,
-                                    modifier = Modifier.weight(1f).clickable { showEndDatePicker = true }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                OutlinedTextField(
-                                    value = endTime ?: "",
-                                    onValueChange = {},
-                                    label = { Text("End Time") },
-                                    readOnly = true,
-                                    modifier = Modifier.weight(1f).clickable { showEndTimePicker = true }
-                                )
-                            }
+                            OutlinedTextField(
+                                value = endTime,
+                                onValueChange = { endTime = it },
+                                label = { Text("End Time (yyyy-MM-dd HH:mm)") }
+                            )
                             Spacer(modifier = Modifier.height(8.dp))
-                            if (eventType == "Activity") {
-                                OutlinedTextField(
-                                    value = activityType,
-                                    onValueChange = { activityType = it },
-                                    label = { Text("Activity Type") }
-                                )
-                            } else if (eventType == "Transport") {
+                            if (eventType == "Transport") {
                                 OutlinedTextField(
                                     value = transportType,
                                     onValueChange = { transportType = it },
@@ -371,7 +400,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                     onValueChange = { arrivalLocation = it },
                                     label = { Text("Arrival Location") }
                                 )
-                            } else {
+                            } else if (eventType == "Food") {
                                 OutlinedTextField(
                                     value = mealType,
                                     onValueChange = { mealType = it },
@@ -381,19 +410,27 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                         }
                         "Accommodation" -> {
                             OutlinedTextField(
-                                value = checkInDate?.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) ?: "",
-                                onValueChange = {},
-                                label = { Text("Check-in Date") },
-                                readOnly = true,
-                                modifier = Modifier.clickable { showCheckInDatePicker = true }
+                                value = checkInDate,
+                                onValueChange = { checkInDate = it },
+                                label = { Text("Check-in Date (yyyy-MM-dd)") }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
-                                value = checkOutDate?.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) ?: "",
-                                onValueChange = {},
-                                label = { Text("Check-out Date") },
-                                readOnly = true,
-                                modifier = Modifier.clickable { showCheckOutDatePicker = true }
+                                value = checkOutDate,
+                                onValueChange = { checkOutDate = it },
+                                label = { Text("Check-out Date (yyyy-MM-dd)") }
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = checkInTime,
+                                onValueChange = { checkInTime = it },
+                                label = { Text("Check-in Time (HH:mm)") }
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = checkOutTime,
+                                onValueChange = { checkOutTime = it },
+                                label = { Text("Check-out Time (HH:mm)") }
                             )
                         }
                     }
@@ -405,24 +442,26 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     val additionalParams = mutableMapOf<String, Any>()
                     when (eventType) {
                         "Activity" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.of(startDate, LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("HH:mm")).toLocalTime())
-                            additionalParams["endDateTime"] = LocalDateTime.of(endDate, LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("HH:mm")).toLocalTime())
-                            additionalParams["activityType"] = activityType
+                            additionalParams["startDateTime"] = LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            additionalParams["endDateTime"] = LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            additionalParams["activityType"] = "General"
                         }
                         "Accommodation" -> {
-                            additionalParams["checkInDate"] = checkInDate!!
-                            additionalParams["checkOutDate"] = checkOutDate!!
+                            additionalParams["checkInDate"] = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+                            additionalParams["checkOutDate"] = LocalDate.parse(checkOutDate, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+                            if (checkInTime.isNotBlank()) additionalParams["checkInTime"] = checkInTime
+                            if (checkOutTime.isNotBlank()) additionalParams["checkOutTime"] = checkOutTime
                         }
                         "Transport" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.of(startDate, LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("HH:mm")).toLocalTime())
-                            additionalParams["endDateTime"] = LocalDateTime.of(endDate, LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("HH:mm")).toLocalTime())
+                            additionalParams["startDateTime"] = LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            additionalParams["endDateTime"] = LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
                             additionalParams["transportType"] = transportType
                             additionalParams["departureLocation"] = departureLocation
                             additionalParams["arrivalLocation"] = arrivalLocation
                         }
                         "Food" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.of(startDate, LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("HH:mm")).toLocalTime())
-                            additionalParams["endDateTime"] = LocalDateTime.of(endDate, LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("HH:mm")).toLocalTime())
+                            additionalParams["startDateTime"] = LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            additionalParams["endDateTime"] = LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
                             additionalParams["mealType"] = mealType
                         }
                     }
@@ -434,112 +473,23 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                         cost = cost,
                         additionalParams = additionalParams
                     )
+                    // hide keyboard on confirm too
+                    focusManager.clearFocus(force = true)
+                    keyboard?.hide()
                     onDismiss()
                 }) {
                     Text("Save")
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = {
+                    focusManager.clearFocus(force = true)
+                    keyboard?.hide()
+                    onDismiss()
+                }) {
                     Text("Cancel")
                 }
             }
         )
-        if (showStartDatePicker) {
-            val datePickerState = rememberDatePickerState()
-            DatePickerDialog(
-                onDismissRequest = { showStartDatePicker = false },
-                confirmButton = {
-                    Button(onClick = { 
-                        showStartDatePicker = false
-                        startDate = Instant.ofEpochMilli(datePickerState.selectedDateMillis!!).atZone(ZoneId.systemDefault()).toLocalDate()
-                    }) {
-                        Text("OK")
-                    }
-                }
-            ) {
-                DatePicker(state = datePickerState)
-            }
-        }
-        if (showStartTimePicker) {
-            val timePickerState = rememberTimePickerState()
-            AlertDialog(
-                onDismissRequest = { showStartTimePicker = false },
-                title = { Text("Select Start Time") },
-                text = { TimePicker(state = timePickerState) },
-                confirmButton = {
-                    Button(onClick = { 
-                        showStartTimePicker = false
-                        startTime = String.format("%02d:%02d", timePickerState.hour, timePickerState.minute)
-                    }) {
-                        Text("OK")
-                    }
-                }
-            )
-        }
-        if (showEndDatePicker) {
-            val datePickerState = rememberDatePickerState()
-            DatePickerDialog(
-                onDismissRequest = { showEndDatePicker = false },
-                confirmButton = {
-                    Button(onClick = { 
-                        showEndDatePicker = false
-                        endDate = Instant.ofEpochMilli(datePickerState.selectedDateMillis!!).atZone(ZoneId.systemDefault()).toLocalDate()
-                    }) {
-                        Text("OK")
-                    }
-                }
-            ) {
-                DatePicker(state = datePickerState)
-            }
-        }
-        if (showEndTimePicker) {
-            val timePickerState = rememberTimePickerState()
-            AlertDialog(
-                onDismissRequest = { showEndTimePicker = false },
-                title = { Text("Select End Time") },
-                text = { TimePicker(state = timePickerState) },
-                confirmButton = {
-                    Button(onClick = { 
-                        showEndTimePicker = false
-                        endTime = String.format("%02d:%02d", timePickerState.hour, timePickerState.minute)
-                    }) {
-                        Text("OK")
-                    }
-                }
-            )
-        }
-        if (showCheckInDatePicker) {
-            val datePickerState = rememberDatePickerState()
-            DatePickerDialog(
-                onDismissRequest = { showCheckInDatePicker = false },
-                confirmButton = {
-                    Button(onClick = { 
-                        showCheckInDatePicker = false
-                        checkInDate = Instant.ofEpochMilli(datePickerState.selectedDateMillis!!).atZone(ZoneId.systemDefault()).toLocalDate()
-                    }) {
-                        Text("OK")
-                    }
-                }
-            ) {
-                DatePicker(state = datePickerState)
-            }
-        }
-        if (showCheckOutDatePicker) {
-            val datePickerState = rememberDatePickerState()
-            DatePickerDialog(
-                onDismissRequest = { showCheckOutDatePicker = false },
-                confirmButton = {
-                    Button(onClick = { 
-                        showCheckOutDatePicker = false
-                        checkOutDate = Instant.ofEpochMilli(datePickerState.selectedDateMillis!!).atZone(ZoneId.systemDefault()).toLocalDate()
-                    }) {
-                        Text("OK")
-                    }
-                }
-            ) {
-                DatePicker(state = datePickerState)
-            }
-        }
     }
 }
