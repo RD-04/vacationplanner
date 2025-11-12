@@ -70,7 +70,7 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
 
     fun displayBackDay() {
         val tmp = displayDate.minusDays(1)
-        if (trip.startDate.equals(tmp) || trip.startDate.isEqual(tmp)) {
+        if (!tmp.isBefore(trip.startDate)) {
             displayDate = tmp
             dayEvents = model.getDayEvents(trip, displayDate)
         }

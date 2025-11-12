@@ -17,14 +17,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,6 +59,8 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        var showAddEventModal by remember { mutableStateOf(false) }
+
         RoamioTheme {
             Scaffold(
                 topBar = {
@@ -64,8 +74,13 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             ) { innerPadding ->
                 TripScreen(
                     modifier = Modifier.padding(innerPadding),
-                    viewModel = viewModel
+                    viewModel = viewModel,
+                    onAddEventClicked = { showAddEventModal = true }
                 )
+            }
+
+            if (showAddEventModal) {
+                AddEventModal(onDismiss = { showAddEventModal = false })
             }
         }
     }
@@ -73,7 +88,8 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     @Composable
     fun TripScreen(
         modifier: Modifier = Modifier,
-        viewModel: TripViewModel
+        viewModel: TripViewModel,
+        onAddEventClicked: () -> Unit
     ) {
         Column(
             modifier = modifier
@@ -81,7 +97,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                 .background(Color(0xFFF0F0F0))
                 .padding(16.dp)
         ) {
-            TripHeader(viewModel.trip)
+            TripHeader(trip = viewModel.trip, onAddEventClicked = onAddEventClicked)
             Spacer(modifier = Modifier.height(16.dp))
             DateNavigator(viewModel)
             Spacer(modifier = Modifier.height(16.dp))
@@ -90,7 +106,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun TripHeader(trip: Trip) {
+    fun TripHeader(trip: Trip, onAddEventClicked: () -> Unit) {
         val navigator = LocalNavigator.currentOrThrow
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -109,11 +125,19 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     color = Color.Gray
                 )
             }
-            IconButton(onClick = { navigator.push(TripSettingsView(model, trip)) }) {
-                Icon(
-                    Icons.Default.Settings,
-                    contentDescription = "Settings"
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onAddEventClicked) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Event"
+                    )
+                }
+                IconButton(onClick = { navigator.push(TripSettingsView(model, trip)) }) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = "Settings"
+                    )
+                }
             }
         }
     }
@@ -171,5 +195,31 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                 // Events for this hour would be placed here
             }
         }
+    }
+
+    @Composable
+    fun AddEventModal(onDismiss: () -> Unit) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Add Event") },
+            text = {
+                Column {
+                    Text("Event details will go here.")
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    // TODO: Handle event creation
+                    onDismiss()
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
