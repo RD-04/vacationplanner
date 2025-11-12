@@ -73,6 +73,8 @@ class Model : Publisher() {
 
     fun deleteTrip(tripId: UUID): Boolean {
         val trip = trips.remove(tripId) ?: return false
+        user.removeTrip(trip)
+        notifySubscribers()
         return trip.clearTrip()
     }
 

@@ -42,6 +42,10 @@ class User(username : String = "username", password : String = "password") {
         trips.add(trip)
     }
 
+    fun removeTrip(trip: Trip) {
+        trips.remove(trip)
+    }
+
     fun listTrips() : List<Trip> {
         verifyStatus()
 
