@@ -39,6 +39,7 @@ import com.example.domain.Model
 import com.example.domain.Subscriber
 import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
+import java.util.UUID
 import kotlin.Pair
 import kotlin.String
 import kotlin.collections.List
@@ -49,6 +50,10 @@ class HomeViewModel (val model: Model) : Subscriber() {
 
     var name by mutableStateOf(model.user.name)
     var trips by mutableStateOf(model.listUserTrips())
+
+    fun getUserId(): UUID {
+        return model.user.id
+    }
 
     fun createTrip() {
         model.createTrip()
