@@ -59,10 +59,6 @@ class HomeViewModel (val model: Model) : Subscriber() {
         model.createTrip()
     }
 
-//    fun deleteTrip() {
-//
-//    }
-
     override fun update() {
         trips = model.listUserTrips()
         name = model.user.name

@@ -85,12 +85,6 @@ class HomeView (val model: Model) : Screen {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Headers(title = "Trips")
-                    IconButton(onClick = { /*TODO*/ }) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowRight,
-                            contentDescription = "View all trips"
-                        )
-                    }
                     Spacer(modifier = Modifier.weight(1f))
                     Button(onClick = {
                         model.createTrip()
@@ -101,6 +95,8 @@ class HomeView (val model: Model) : Screen {
                 Spacer(modifier = Modifier.height(16.dp))
                 TripList(trips = viewModel.trips, onTripClick = { trip ->
                     navigator.push(TripView(model, trip))
+                }, onDeleteTrip = { trip ->
+                    model.deleteTrip(trip.id)
                 })
             }
         }
@@ -135,21 +131,26 @@ fun Logo() {
 
 
 @Composable
-fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit) {
+fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip) -> Unit) {
     // In a real app, the image would come from the trip data.
     // Here we just cycle through available drawables for demonstration.
     val images = listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground, R.drawable.banner)
     LazyRow {
         itemsIndexed(trips) { index, trip ->
             val imageRes = images[index % images.size]
-            TripCard(trip = trip, imageResId = imageRes, onClick = { onTripClick(trip) })
+            TripCard(
+                trip = trip,
+                imageResId = imageRes,
+                onClick = { onTripClick(trip) },
+                onDelete = { onDeleteTrip(trip) }
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit) {
+fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit, onDelete: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
 
     Card(
@@ -178,21 +179,32 @@ fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit) {
                     Text(text = String.format("$%.2f", trip.tripProperties.price), color = Color.Gray)
                 }
             }
-            IconButton(
-                onClick = { showMenu = true },
-                modifier = Modifier.align(Alignment.BottomEnd)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More options"
-                )
-            }
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false }
-            ) {
-                DropdownMenuItem(text = { Text("Edit") }, onClick = { /*TODO*/ })
-                DropdownMenuItem(text = { Text("Delete") }, onClick = { /*TODO*/ })
+            Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+                IconButton(
+                    onClick = { showMenu = true }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More options"
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Edit") },
+                        onClick = {
+                            showMenu = false
+                            onClick()
+                        })
+                    DropdownMenuItem(
+                        text = { Text("Delete") },
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        })
+                }
             }
         }
     }
@@ -246,7 +258,7 @@ fun HomePreview() {
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            TripList(trips = trips, onTripClick = { })
+            TripList(trips = trips, onTripClick = { }, onDeleteTrip = {})
         }
     }
 }
