@@ -470,6 +470,7 @@ class Model : Publisher() {
         if (removedEvent == null) {
             throw IllegalArgumentException("Failed to remove event from events map")
         }
+        notifySubscribers()
     }
     
  
