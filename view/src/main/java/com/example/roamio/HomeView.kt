@@ -2,6 +2,7 @@ package com.example.roamio
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,15 +16,22 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -142,6 +150,8 @@ fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit) {
+    var showMenu by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .padding(end = 16.dp),
@@ -152,19 +162,37 @@ fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit) {
         ),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column {
-            Image(
-                painter = painterResource(id = imageResId),
-                contentDescription = "Image for trip from ${trip.tripProperties.origin} to ${trip.tripProperties.destination}",
-                modifier = Modifier.height(150.dp).fillMaxWidth(),
-                contentScale = ContentScale.Crop
-            )
+        Box {
+            Column {
+                Image(
+                    painter = painterResource(id = imageResId),
+                    contentDescription = "Image for trip from ${trip.tripProperties.origin} to ${trip.tripProperties.destination}",
+                    modifier = Modifier.height(150.dp).fillMaxWidth(),
+                    contentScale = ContentScale.Crop
+                )
 
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(text = "${trip.tripProperties.origin} →")
-                Text(text = trip.tripProperties.destination)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(text = String.format("$%.2f", trip.tripProperties.price), color = Color.Gray)
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(text = "${trip.tripProperties.origin} →")
+                    Text(text = trip.tripProperties.destination)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = String.format("$%.2f", trip.tripProperties.price), color = Color.Gray)
+                }
+            }
+            IconButton(
+                onClick = { showMenu = true },
+                modifier = Modifier.align(Alignment.BottomEnd)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "More options"
+                )
+            }
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false }
+            ) {
+                DropdownMenuItem(text = { Text("Edit") }, onClick = { /*TODO*/ })
+                DropdownMenuItem(text = { Text("Delete") }, onClick = { /*TODO*/ })
             }
         }
     }
