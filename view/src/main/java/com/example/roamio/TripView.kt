@@ -189,7 +189,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${trip.startDate.format(DateTimeFormatter.ofPattern("MMM dd"))} - ${trip.endDate.format(DateTimeFormatter.ofPattern("MMM dd"))} • 1 room • 2 guests",
+                    text = "${trip.startDate.format(DateTimeFormatter.ofPattern("MMM dd"))} - ${trip.endDate.format(DateTimeFormatter.ofPattern("MMM dd"))} • ${trip.users.size} guest(s)",
                     fontSize = 14.sp,
                     color = Color.Gray
                 )
