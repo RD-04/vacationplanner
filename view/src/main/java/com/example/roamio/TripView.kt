@@ -40,6 +40,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.example.domain.Accommodation
 import com.example.domain.Activity
 import com.example.domain.Event
 import com.example.domain.Food
@@ -76,11 +78,10 @@ import com.example.domain.Transport
 import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.util.UUID
+import java.time.format.DateTimeParseException
 
 class TripView(private val model: Model, private val trip: Trip) : Screen {
 
@@ -289,6 +290,13 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             is Food -> "${event.startDateTime.format(formatter)} - ${event.endDateTime.format(formatter)}"
             else -> ""
         }
+        val backgroundColor = when (event) {
+            is Food -> Color(0xFFFFFACD) // Light Yellow
+            is Activity -> Color(0xFFE6E6FA) // Lavender
+            is Accommodation -> Color(0xFF90EE90) // Light Green
+            is Transport -> Color(0xFFADD8E6) // Light Blue
+            else -> Color.White
+        }
 
         Card(
             modifier = Modifier
@@ -296,7 +304,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                 .padding(vertical = 4.dp)
                 .clickable { onEventClicked(event) },
             shape = RoundedCornerShape(8.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = backgroundColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
@@ -366,9 +374,12 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         var eventName by remember { mutableStateOf("") }
         var eventLocation by remember { mutableStateOf("") }
         var eventCost by remember { mutableStateOf("") }
-        var startTime by remember { mutableStateOf(LocalTime.now()) }
-        var endTime by remember { mutableStateOf(LocalTime.now().plusHours(1)) }
+        val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
+        var startTimeString by remember { mutableStateOf(LocalTime.now().format(timeFormatter)) }
+        var endTimeString by remember { mutableStateOf(LocalTime.now().plusHours(1).format(timeFormatter)) }
         var description by remember { mutableStateOf("") }
+        var isStartTimeError by remember { mutableStateOf(false) }
+        var isEndTimeError by remember { mutableStateOf(false) }
 
         val keyboardController = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
@@ -455,37 +466,55 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     Spacer(modifier = Modifier.height(16.dp))
 
                     TimeFields(
-                        startTime = startTime,
-                        endTime = endTime,
-                        onStartTimeChange = { startTime = it },
-                        onEndTimeChange = { endTime = it }
+                        startTime = startTimeString,
+                        endTime = endTimeString,
+                        onStartTimeChange = { startTimeString = it },
+                        onEndTimeChange = { endTimeString = it },
+                        isStartTimeError = isStartTimeError,
+                        isEndTimeError = isEndTimeError
                     )
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val additionalParams = mutableMapOf<String, Any>(
-                        "startDateTime" to LocalDateTime.of(viewModel.displayDate, startTime),
-                        "endDateTime" to LocalDateTime.of(viewModel.displayDate, endTime)
-                    )
-                    when (eventType) {
-                        "Activity" -> additionalParams["activityType"] = "tour"
-                        "Food" -> additionalParams["mealType"] = "dinner"
-                        "Transport" -> {
-                            additionalParams["transportType"] = "train"
-                            additionalParams["departureLocation"] = "Station A"
-                            additionalParams["arrivalLocation"] = "Station B"
-                        }
+                    val startTime = try {
+                        LocalTime.parse(startTimeString, timeFormatter)
+                    } catch (e: DateTimeParseException) {
+                        null
                     }
-                    viewModel.addEvent(
-                        type = eventType,
-                        name = eventName,
-                        location = eventLocation,
-                        cost = eventCost.toDoubleOrNull() ?: 0.0,
-                        description = description,
-                        additionalParams = additionalParams
-                    )
-                    onDismiss()
+                    val endTime = try {
+                        LocalTime.parse(endTimeString, timeFormatter)
+                    } catch (e: DateTimeParseException) {
+                        null
+                    }
+
+                    isStartTimeError = startTime == null
+                    isEndTimeError = endTime == null
+
+                    if (startTime != null && endTime != null) {
+                        val additionalParams = mutableMapOf<String, Any>(
+                            "startDateTime" to LocalDateTime.of(viewModel.displayDate, startTime),
+                            "endDateTime" to LocalDateTime.of(viewModel.displayDate, endTime)
+                        )
+                        when (eventType) {
+                            "Activity" -> additionalParams["activityType"] = "tour"
+                            "Food" -> additionalParams["mealType"] = "dinner"
+                            "Transport" -> {
+                                additionalParams["transportType"] = "train"
+                                additionalParams["departureLocation"] = "Station A"
+                                additionalParams["arrivalLocation"] = "Station B"
+                            }
+                        }
+                        viewModel.addEvent(
+                            type = eventType,
+                            name = eventName,
+                            location = eventLocation,
+                            cost = eventCost.toDoubleOrNull() ?: 0.0,
+                            description = description,
+                            additionalParams = additionalParams
+                        )
+                        onDismiss()
+                    }
                 }) {
                     Text("Add")
                 }
@@ -506,13 +535,13 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
 
     @Composable
     fun TimeFields(
-        startTime: LocalTime,
-        endTime: LocalTime,
-        onStartTimeChange: (LocalTime) -> Unit,
-        onEndTimeChange: (LocalTime) -> Unit
+        startTime: String,
+        endTime: String,
+        onStartTimeChange: (String) -> Unit,
+        onEndTimeChange: (String) -> Unit,
+        isStartTimeError: Boolean,
+        isEndTimeError: Boolean
     ) {
-        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -521,21 +550,38 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Start Time")
                 OutlinedTextField(
-                    value = startTime.format(timeFormatter),
-                    onValueChange = { /* For simplicity, direct text editing is disabled */ },
+                    value = startTime,
+                    onValueChange = onStartTimeChange,
+                    label = { Text("HH:mm") },
                     modifier = Modifier.fillMaxWidth(),
-                    readOnly = true,
-                    // In a real app, you'd use a time picker dialog here.
+                    isError = isStartTimeError,
+                    supportingText = {
+                        if (isStartTimeError) {
+                            Text(
+                                text = "Invalid format",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 )
             }
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("End Time")
                 OutlinedTextField(
-                    value = endTime.format(timeFormatter),
-                    onValueChange = { /* For simplicity, direct text editing is disabled */ },
+                    value = endTime,
+                    onValueChange = onEndTimeChange,
+                    label = { Text("HH:mm") },
                     modifier = Modifier.fillMaxWidth(),
-                    readOnly = true
+                    isError = isEndTimeError,
+                    supportingText = {
+                        if (isEndTimeError) {
+                            Text(
+                                text = "Invalid format",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 )
             }
         }
