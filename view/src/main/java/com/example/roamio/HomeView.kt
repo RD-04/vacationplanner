@@ -97,7 +97,7 @@ class HomeView (val model: Model) : Screen {
                     navigator.push(TripView(model, trip))
                 }, onDeleteTrip = { trip ->
                     model.deleteTrip(trip.id)
-                })
+                }, model = model)
             }
         }
     }
@@ -131,7 +131,7 @@ fun Logo() {
 
 
 @Composable
-fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip) -> Unit) {
+fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip) -> Unit, model: Model) {
     // In a real app, the image would come from the trip data.
     // Here we just cycle through available drawables for demonstration.
     val images = listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground, R.drawable.banner)
@@ -142,7 +142,8 @@ fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip
                 trip = trip,
                 imageResId = imageRes,
                 onClick = { onTripClick(trip) },
-                onDelete = { onDeleteTrip(trip) }
+                onDelete = { onDeleteTrip(trip) },
+                model = model
             )
         }
     }
@@ -150,8 +151,11 @@ fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit, onDelete: () -> Unit) {
+fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit, onDelete: () -> Unit, model: Model) {
     var showMenu by remember { mutableStateOf(false) }
+    val totalCost = trip.getEventIds().sumOf { eventId ->
+        model.getEvent(eventId)?.cost ?: 0.0
+    }
 
     Card(
         modifier = Modifier
@@ -176,7 +180,7 @@ fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit, onDelete: () -> U
                     Text(text = "${trip.tripProperties.origin} →")
                     Text(text = trip.tripProperties.destination)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = String.format("$%.2f", trip.tripProperties.price), color = Color.Gray)
+                    Text(text = String.format("$%.2f", totalCost), color = Color.Gray)
                 }
             }
             Box(modifier = Modifier.align(Alignment.BottomEnd)) {
@@ -258,7 +262,7 @@ fun HomePreview() {
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            TripList(trips = trips, onTripClick = { }, onDeleteTrip = {})
+            TripList(trips = trips, onTripClick = { }, onDeleteTrip = {}, model = model)
         }
     }
 }

@@ -54,6 +54,10 @@ class Model : Publisher() {
         return trips[id]
     }
 
+    fun getEvent(id: UUID): Event? {
+        return events[id]
+    }
+
     fun logout() {
         user.logout()
     }
