@@ -100,6 +100,10 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
         )
     }
 
+    fun deleteEvent(eventId: UUID) {
+        model.deleteEvent(trip.id, eventId, displayDate)
+    }
+
     override fun update() {
         trip = model.getTrip(trip.id) ?: trip
         dayEvents = model.getDayEvents(trip, displayDate)

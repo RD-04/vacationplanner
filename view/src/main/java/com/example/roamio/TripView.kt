@@ -80,6 +80,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 class TripView(private val model: Model, private val trip: Trip) : Screen {
 
@@ -137,7 +138,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     sheetState = sheetState
                 ) {
                     selectedEvent?.let {
-                        EventDetailsSheet(event = it) { 
+                        EventDetailsSheet(event = it, viewModel = viewModel) {
                             scope.launch {
                                 sheetState.hide()
                             }.invokeOnCompletion {
@@ -313,7 +314,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun EventDetailsSheet(event: Event, onDismiss: () -> Unit) {
+    fun EventDetailsSheet(event: Event, viewModel: TripViewModel, onDismiss: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp)) {
             Image(
                 painter = painterResource(id = R.drawable.banner),
@@ -347,8 +348,14 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                 Text(text = "$${event.cost}", fontSize = 16.sp, color = Color.Gray)
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text("Close")
+            Button(
+                onClick = {
+                    viewModel.deleteEvent(event.id)
+                    onDismiss()
+                },
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text("Delete")
             }
         }
     }
@@ -357,44 +364,25 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     fun AddEventModal(onDismiss: () -> Unit, viewModel: TripViewModel) {
         var eventType by remember { mutableStateOf("Activity") }
         var eventName by remember { mutableStateOf("") }
-        var eventDescription by remember { mutableStateOf("") }
         var eventLocation by remember { mutableStateOf("") }
         var eventCost by remember { mutableStateOf("") }
-        var startTime by remember { mutableStateOf("") }
-        var endTime by remember { mutableStateOf("") }
-        var checkInDate by remember { mutableStateOf("") }
-        var checkOutDate by remember { mutableStateOf("") }
-        var checkInTime by remember { mutableStateOf("") }
-        var checkOutTime by remember { mutableStateOf("") }
-        var transportType by remember { mutableStateOf("") }
-        var departureLocation by remember { mutableStateOf("") }
-        var arrivalLocation by remember { mutableStateOf("") }
-        var mealType by remember { mutableStateOf("") }
-        var expanded by remember { mutableStateOf(false) }
-        val eventTypes = listOf("Activity", "Accommodation", "Transport", "Food")
+        var startTime by remember { mutableStateOf(LocalTime.now()) }
+        var endTime by remember { mutableStateOf(LocalTime.now().plusHours(1)) }
+        var description by remember { mutableStateOf("") }
 
+        val keyboardController = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
-        val keyboard = LocalSoftwareKeyboardController.current
 
         AlertDialog(
-            onDismissRequest = {
-                focusManager.clearFocus(force = true)
-                keyboard?.hide()
-                onDismiss()
-            },
-            modifier = Modifier.pointerInput(Unit) {
-                detectTapGestures(onTap = {
-                    focusManager.clearFocus(force = true)
-                    keyboard?.hide()
-                })
-            },
-            title = { Text("Add Event") },
+            onDismissRequest = onDismiss,
+            title = { Text("Add New Event") },
             text = {
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
-                        .imePadding() // keep content above the keyboard
+                        .imePadding()
                 ) {
+                    var expanded by remember { mutableStateOf(false) }
                     Box {
                         OutlinedTextField(
                             value = eventType,
@@ -405,177 +393,151 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                             trailingIcon = {
                                 Icon(
                                     Icons.Default.ArrowDropDown,
-                                    contentDescription = "Dropdown",
-                                    Modifier.clickable { expanded = !expanded }
-                                )
+                                    "Dropdown",
+                                    Modifier.clickable { expanded = !expanded })
                             }
                         )
                         DropdownMenu(
                             expanded = expanded,
-                            onDismissRequest = { expanded = false },
-                            modifier = Modifier.fillMaxWidth()
+                            onDismissRequest = { expanded = false }
                         ) {
-                            eventTypes.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { Text(type) },
-                                    onClick = {
-                                        eventType = type
-                                        expanded = false
-                                        focusManager.clearFocus()
-                                        keyboard?.hide()
-                                    }
-                                )
-                            }
+                            DropdownMenuItem(
+                                text = { Text("Activity") },
+                                onClick = {
+                                    eventType = "Activity"
+                                    expanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Food") },
+                                onClick = {
+                                    eventType = "Food"
+                                    expanded = false
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Transport") },
+                                onClick = {
+                                    eventType = "Transport"
+                                    expanded = false
+                                }
+                            )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = eventName,
                         onValueChange = { eventName = it },
-                        label = { Text("Event Name") }
+                        label = { Text("Event Name") },
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = eventDescription,
-                        onValueChange = { eventDescription = it },
-                        label = { Text("Description") }
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = eventLocation,
                         onValueChange = { eventLocation = it },
-                        label = { Text("Location") }
+                        label = { Text("Location") },
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = eventCost,
                         onValueChange = { eventCost = it },
-                        label = { Text("Cost") }
+                        label = { Text("Cost") },
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Description") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    when (eventType) {
-                        "Activity", "Transport", "Food" -> {
-                            OutlinedTextField(
-                                value = startTime,
-                                onValueChange = { startTime = it },
-                                label = { Text("Start Time (HH:mm)") }
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = endTime,
-                                onValueChange = { endTime = it },
-                                label = { Text("End Time (HH:mm)") }
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (eventType == "Transport") {
-                                OutlinedTextField(
-                                    value = transportType,
-                                    onValueChange = { transportType = it },
-                                    label = { Text("Transport Type") }
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedTextField(
-                                    value = departureLocation,
-                                    onValueChange = { departureLocation = it },
-                                    label = { Text("Departure Location") }
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedTextField(
-                                    value = arrivalLocation,
-                                    onValueChange = { arrivalLocation = it },
-                                    label = { Text("Arrival Location") }
-                                )
-                            } else if (eventType == "Food") {
-                                OutlinedTextField(
-                                    value = mealType,
-                                    onValueChange = { mealType = it },
-                                    label = { Text("Meal Type") }
-                                )
-                            }
-                        }
-                        "Accommodation" -> {
-                            OutlinedTextField(
-                                value = checkInDate,
-                                onValueChange = { checkInDate = it },
-                                label = { Text("Check-in Date (yyyy-MM-dd)") }
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = checkOutDate,
-                                onValueChange = { checkOutDate = it },
-                                label = { Text("Check-out Date (yyyy-MM-dd)") }
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = checkInTime,
-                                onValueChange = { checkInTime = it },
-                                label = { Text("Check-in Time (HH:mm)") }
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = checkOutTime,
-                                onValueChange = { checkOutTime = it },
-                                label = { Text("Check-out Time (HH:mm)") }
-                            )
-                        }
-                    }
+                    TimeFields(
+                        startTime = startTime,
+                        endTime = endTime,
+                        onStartTimeChange = { startTime = it },
+                        onEndTimeChange = { endTime = it }
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val cost = eventCost.toDoubleOrNull() ?: 0.0
-                    val additionalParams = mutableMapOf<String, Any>()
+                    val additionalParams = mutableMapOf<String, Any>(
+                        "startDateTime" to LocalDateTime.of(viewModel.displayDate, startTime),
+                        "endDateTime" to LocalDateTime.of(viewModel.displayDate, endTime)
+                    )
                     when (eventType) {
-                        "Activity" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(startTime))
-                            additionalParams["endDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(endTime))
-                            additionalParams["activityType"] = "General"
-                        }
-                        "Accommodation" -> {
-                            additionalParams["checkInDate"] = LocalDate.parse(checkInDate, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-                            additionalParams["checkOutDate"] = LocalDate.parse(checkOutDate, DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-                            if (checkInTime.isNotBlank()) additionalParams["checkInTime"] = checkInTime
-                            if (checkOutTime.isNotBlank()) additionalParams["checkOutTime"] = checkOutTime
-                        }
+                        "Activity" -> additionalParams["activityType"] = "tour"
+                        "Food" -> additionalParams["mealType"] = "dinner"
                         "Transport" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(startTime))
-                            additionalParams["endDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(endTime))
-                            additionalParams["transportType"] = transportType
-                            additionalParams["departureLocation"] = departureLocation
-                            additionalParams["arrivalLocation"] = arrivalLocation
-                        }
-                        "Food" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(startTime))
-                            additionalParams["endDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(endTime))
-                            additionalParams["mealType"] = mealType
+                            additionalParams["transportType"] = "train"
+                            additionalParams["departureLocation"] = "Station A"
+                            additionalParams["arrivalLocation"] = "Station B"
                         }
                     }
                     viewModel.addEvent(
                         type = eventType,
                         name = eventName,
-                        description = eventDescription,
                         location = eventLocation,
-                        cost = cost,
+                        cost = eventCost.toDoubleOrNull() ?: 0.0,
+                        description = description,
                         additionalParams = additionalParams
                     )
-                    // hide keyboard on confirm too
-                    focusManager.clearFocus(force = true)
-                    keyboard?.hide()
                     onDismiss()
                 }) {
-                    Text("Save")
+                    Text("Add")
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    focusManager.clearFocus(force = true)
-                    keyboard?.hide()
-                    onDismiss()
-                }) {
+                TextButton(onClick = onDismiss) {
                     Text("Cancel")
                 }
+            },
+            modifier = Modifier.pointerInput(Unit) {
+                detectTapGestures(onTap = {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                })
             }
         )
+    }
+
+    @Composable
+    fun TimeFields(
+        startTime: LocalTime,
+        endTime: LocalTime,
+        onStartTimeChange: (LocalTime) -> Unit,
+        onEndTimeChange: (LocalTime) -> Unit
+    ) {
+        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Start Time")
+                OutlinedTextField(
+                    value = startTime.format(timeFormatter),
+                    onValueChange = { /* For simplicity, direct text editing is disabled */ },
+                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = true,
+                    // In a real app, you'd use a time picker dialog here.
+                )
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("End Time")
+                OutlinedTextField(
+                    value = endTime.format(timeFormatter),
+                    onValueChange = { /* For simplicity, direct text editing is disabled */ },
+                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = true
+                )
+            }
+        }
     }
 }
