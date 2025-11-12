@@ -62,7 +62,7 @@ class Model : Publisher() {
         name: String = "Default Trip",
         primaryUserId: UUID = user.id,
         startDate: LocalDate = LocalDate.now(),
-        endDate : LocalDate = LocalDate.now(),
+        endDate : LocalDate = startDate.plusDays(2),
         tripProperties: TripProperties = TripProperties()): Trip {
         val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
         trips[trip.id] = trip
