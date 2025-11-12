@@ -1,0 +1,82 @@
+package com.example.model
+
+import com.example.domain.Event
+import com.example.domain.Trip
+import com.example.domain.User
+import java.util.UUID
+
+
+class DBInterface(private val repository: Repository) {
+    
+    // User operations
+    suspend fun getUserById(userId: UUID): User? {
+        return repository.getUserById(userId)
+    }
+    
+    suspend fun getUserByUsername(username: String): User? {
+        return repository.getUserByUsername(username)
+    }
+    
+    suspend fun saveUser(user: User): Boolean {
+        return repository.saveUser(user)
+    }
+    
+    suspend fun updateUser(user: User): Boolean {
+        return repository.updateUser(user)
+    }
+    
+    suspend fun deleteUser(userId: UUID): Boolean {
+        return repository.deleteUser(userId)
+    }
+    
+    // Trip operations
+    suspend fun getTripById(tripId: UUID): Trip? {
+        return repository.getTripById(tripId)
+    }
+    
+    suspend fun getTripsByUserId(userId: UUID): List<Trip> {
+        return repository.getTripsByUserId(userId)
+    }
+    
+    suspend fun saveTrip(trip: Trip): Boolean {
+        return repository.saveTrip(trip)
+    }
+    
+    suspend fun updateTrip(trip: Trip): Boolean {
+        return repository.updateTrip(trip)
+    }
+    
+    suspend fun deleteTrip(tripId: UUID): Boolean {
+        return repository.deleteTrip(tripId)
+    }
+    
+    // Event operations
+    suspend fun getEventById(eventId: UUID): Event? {
+        return repository.getEventById(eventId)
+    }
+    
+    suspend fun getEventsByTripId(tripId: UUID): List<Event> {
+        return repository.getEventsByTripId(tripId)
+    }
+    
+    suspend fun saveEvent(event: Event): Boolean {
+        return repository.saveEvent(event)
+    }
+    
+    suspend fun updateEvent(event: Event): Boolean {
+        return repository.updateEvent(event)
+    }
+    
+    suspend fun deleteEvent(eventId: UUID): Boolean {
+        return repository.deleteEvent(eventId)
+    }
+    
+    // Connection management
+    suspend fun initialize(): Boolean {
+        return repository.initialize()
+    }
+    
+    suspend fun close() {
+        repository.close()
+    }
+}
