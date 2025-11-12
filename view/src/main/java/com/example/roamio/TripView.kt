@@ -27,6 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -76,6 +78,7 @@ import com.example.roamio.ui.theme.RoamioTheme
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 class TripView(private val model: Model, private val trip: Trip) : Screen {
@@ -323,7 +326,26 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(text = event.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(text = event.location, fontSize = 16.sp, color = Color.Gray)
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.LocationOn,
+                    contentDescription = "Location",
+                    tint = Color.Gray
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = event.location, fontSize = 16.sp, color = Color.Gray)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.MonetizationOn,
+                    contentDescription = "Cost",
+                    tint = Color.Gray
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "$${event.cost}", fontSize = 16.sp, color = Color.Gray)
+            }
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                 Text("Close")
@@ -437,13 +459,13 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                             OutlinedTextField(
                                 value = startTime,
                                 onValueChange = { startTime = it },
-                                label = { Text("Start Time (yyyy-MM-dd HH:mm)") }
+                                label = { Text("Start Time (HH:mm)") }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = endTime,
                                 onValueChange = { endTime = it },
-                                label = { Text("End Time (yyyy-MM-dd HH:mm)") }
+                                label = { Text("End Time (HH:mm)") }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             if (eventType == "Transport") {
@@ -506,8 +528,8 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     val additionalParams = mutableMapOf<String, Any>()
                     when (eventType) {
                         "Activity" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-                            additionalParams["endDateTime"] = LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            additionalParams["startDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(startTime))
+                            additionalParams["endDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(endTime))
                             additionalParams["activityType"] = "General"
                         }
                         "Accommodation" -> {
@@ -517,15 +539,15 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                             if (checkOutTime.isNotBlank()) additionalParams["checkOutTime"] = checkOutTime
                         }
                         "Transport" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-                            additionalParams["endDateTime"] = LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            additionalParams["startDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(startTime))
+                            additionalParams["endDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(endTime))
                             additionalParams["transportType"] = transportType
                             additionalParams["departureLocation"] = departureLocation
                             additionalParams["arrivalLocation"] = arrivalLocation
                         }
                         "Food" -> {
-                            additionalParams["startDateTime"] = LocalDateTime.parse(startTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-                            additionalParams["endDateTime"] = LocalDateTime.parse(endTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                            additionalParams["startDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(startTime))
+                            additionalParams["endDateTime"] = LocalDateTime.of(viewModel.displayDate, LocalTime.parse(endTime))
                             additionalParams["mealType"] = mealType
                         }
                     }
