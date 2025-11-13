@@ -323,9 +323,17 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
 
     @Composable
     fun EventDetailsSheet(event: Event, viewModel: TripViewModel, onDismiss: () -> Unit) {
+        val imageRes = when (event) {
+            is Food -> R.drawable.banner // Replace with a food image
+            is Transport -> R.drawable.banner // Replace with a transport image
+            is Accommodation -> R.drawable.banner // Replace with an accommodation image
+            is Activity -> R.drawable.banner // Replace with an activity image
+            else -> R.drawable.banner // Default image
+        }
+
         Column(modifier = Modifier.padding(16.dp)) {
             Image(
-                painter = painterResource(id = R.drawable.banner),
+                painter = painterResource(id = imageRes),
                 contentDescription = "Event Image",
                 modifier = Modifier
                     .fillMaxWidth()
