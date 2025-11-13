@@ -87,6 +87,13 @@ class Model : Publisher() {
         return trip.updateTripName(newName)
     }
 
+    fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val result = trip.updateDates(newStart, newEnd)
+        notifySubscribers()
+        return result
+    }
+
     fun getDayEvents(trip: Trip, date: LocalDate) : List<Event> {
         val eventIds = trip.getEventIdsByDay(date)
         val eventsForDay: List<Event> = eventIds

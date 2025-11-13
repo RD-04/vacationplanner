@@ -20,6 +20,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -42,6 +48,13 @@ import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.time.ZoneId
+import java.time.Instant
+
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 
 
 class TripSettingsView(private val model: Model, private val trip: Trip) : Screen {
@@ -62,12 +75,19 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun SettingsPage() {
         var tripTitle by remember { mutableStateOf(viewModel.name) }
         val navigator = LocalNavigator.currentOrThrow
+        val zone = ZoneId.systemDefault()
+        val startMillisInit = trip.startDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endMillisInit = trip.endDate.atStartOfDay(zone).toInstant().toEpochMilli()
 
-        Column(modifier = Modifier.padding(16.dp)) {
+        val startState = rememberDatePickerState(initialSelectedDateMillis = startMillisInit)
+        val endState = rememberDatePickerState(initialSelectedDateMillis = endMillisInit)
+
+        Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
             Title(
                 title = tripTitle,
                 onValueChange = { tripTitle = it }
@@ -75,10 +95,19 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             Spacer(modifier = Modifier.height(32.dp))
             Members(viewModel.members)
             Spacer(modifier = Modifier.height(32.dp))
-            TripDates()
+            TripDates(startState = startState, endState = endState)
             Spacer(modifier = Modifier.height(32.dp))
             SaveButton {
                 model.updateTripName(trip.id, tripTitle)
+
+                // Persist selected dates (if any) back to model
+                val startMillis = startState.selectedDateMillis ?: startMillisInit
+                val endMillis = endState.selectedDateMillis ?: endMillisInit
+
+                val newStart = Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate()
+                val newEnd = Instant.ofEpochMilli(endMillis).atZone(zone).toLocalDate()
+
+                model.updateTripDates(trip.id, newStart, newEnd)
                 model.detach(viewModel)
                 navigator.pop()
             }
@@ -173,14 +202,66 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun TripDates() {
-        val formatter = DateTimeFormatter.ofPattern("MMM dd")
-        val dateText = "${trip.startDate.format(formatter)} - ${trip.endDate.format(formatter)}"
+    fun TripDates(startState: DatePickerState, endState: DatePickerState) {
+        val zone = ZoneId.systemDefault()
+        val formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy")
+
+        @Composable
+        fun CompactDatePicker(label: String, state: DatePickerState) {
+            var open by remember { mutableStateOf(false) }
+
+            // display text for currently selected date
+            val dateText = state.selectedDateMillis?.let { millis ->
+                Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().format(formatter)
+            } ?: "Select date"
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(text = label, style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = dateText, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    IconButton(onClick = { open = true }) {
+                        Icon(painter = painterResource(id = R.drawable.ic_launcher_background), contentDescription = "Open date picker")
+                    }
+                }
+
+                if (open) {
+                    AlertDialog(
+                        onDismissRequest = { open = false },
+                        confirmButton = {
+                            TextButton(onClick = { open = false }) {
+                                Text("OK")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { open = false }) {
+                                Text("Cancel")
+                            }
+                        },
+                        text = {
+                            DatePicker(state = state)
+                        }
+                    )
+                }
+            }
+        }
+
         Column {
             Text(text = "Trip Dates", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(text = dateText, style = MaterialTheme.typography.bodyLarge)
+
+            CompactDatePicker(label = "Start Date", state = startState)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            CompactDatePicker(label = "End Date", state = endState)
         }
     }
 
