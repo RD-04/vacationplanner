@@ -380,6 +380,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         var description by remember { mutableStateOf("") }
         var isStartTimeError by remember { mutableStateOf(false) }
         var isEndTimeError by remember { mutableStateOf(false) }
+        var mealType by remember { mutableStateOf("Breakfast") } // New state for meal type
 
         val keyboardController = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
@@ -436,6 +437,42 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
+
+                    if (eventType == "Food") {
+                        var mealTypeExpanded by remember { mutableStateOf(false) }
+                        val mealTypes = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+                        Box {
+                            OutlinedTextField(
+                                value = mealType,
+                                onValueChange = {},
+                                label = { Text("Meal Type") },
+                                modifier = Modifier.fillMaxWidth(),
+                                readOnly = true,
+                                trailingIcon = {
+                                    Icon(
+                                        Icons.Default.ArrowDropDown,
+                                        "Dropdown",
+                                        Modifier.clickable { mealTypeExpanded = !mealTypeExpanded })
+                                }
+                            )
+                            DropdownMenu(
+                                expanded = mealTypeExpanded,
+                                onDismissRequest = { mealTypeExpanded = false }
+                            ) {
+                                mealTypes.forEach { selection ->
+                                    DropdownMenuItem(
+                                        text = { Text(selection) },
+                                        onClick = {
+                                            mealType = selection
+                                            mealTypeExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+
                     OutlinedTextField(
                         value = eventName,
                         onValueChange = { eventName = it },
@@ -498,7 +535,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                         )
                         when (eventType) {
                             "Activity" -> additionalParams["activityType"] = "tour"
-                            "Food" -> additionalParams["mealType"] = "dinner"
+                            "Food" -> additionalParams["mealType"] = mealType // Use the state variable
                             "Transport" -> {
                                 additionalParams["transportType"] = "train"
                                 additionalParams["departureLocation"] = "Station A"
