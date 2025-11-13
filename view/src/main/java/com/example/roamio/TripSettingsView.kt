@@ -28,6 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.rememberScrollState
@@ -173,13 +175,51 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(text = "Trip Members", style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { /* TODO: Add member action */ }) {
+                var showAdd by remember { mutableStateOf(false) }
+                var email by remember { mutableStateOf("") }
+
+                IconButton(onClick = { showAdd = true }) {
                     Icon(Icons.Default.PersonAdd, contentDescription = "Add Member")
+                }
+
+                if (showAdd) {
+                    AlertDialog(
+                        onDismissRequest = { showAdd = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                if (email.isNotBlank()) {
+                                    val newId = model.addUser(email)
+                                    model.addUserToTrip(trip.id, newId)
+                                }
+                                email = ""
+                                showAdd = false
+                            }) { Text("Add") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showAdd = false }) { Text("Cancel") }
+                        },
+                        text = {
+                            Column {
+                                Text(text = "Add member by email")
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = email,
+                                    onValueChange = { email = it },
+                                    label = { Text("Email") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
             users.forEachIndexed { index, userId ->
-                val name = if (index == 0) model.user.name else "User $userId"
+                val name = when {
+                    index == 0 -> model.user.name
+                    else -> model.getUserEmail(userId) ?: "User $userId"
+                }
                 MemberItem(name = name)
                 Spacer(modifier = Modifier.height(16.dp))
             }

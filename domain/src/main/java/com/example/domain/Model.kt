@@ -19,6 +19,8 @@ class Model : Publisher() {
     var user: User = User()
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
+    // lightweight map of external users (id -> email) for demo/invite purposes
+    val externalUsers: MutableMap<UUID, String> = mutableMapOf()
 
     val isAiEnabled: Boolean
     val aiAssistant: AIAssistant?
@@ -85,6 +87,24 @@ class Model : Publisher() {
     fun updateTripName(tripId: UUID, newName: String): String {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         return trip.updateTripName(newName)
+    }
+
+    fun addUser(email: String): UUID {
+        val id = UUID.randomUUID()
+        externalUsers[id] = email
+        notifySubscribers()
+        return id
+    }
+
+    fun getUserEmail(userId: UUID): String? {
+        return externalUsers[userId]
+    }
+
+    fun addUserToTrip(tripId: UUID, userId: UUID): Boolean {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val added = trip.addUserToTrip(userId)
+        if (added) notifySubscribers()
+        return added
     }
 
     fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
