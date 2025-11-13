@@ -69,9 +69,9 @@ class TripSettingsViewModel (val model: Model, trip: Trip) : Subscriber() {
         val trip = model.getTrip(tripId)
 
         name = trip?.name ?: name
-        members = mutableStateListOf<UUID>().apply {
-            addAll(trip?.getUserIds() ?: emptyList())
-        }
+        // update existing snapshot list to trigger Compose recomposition
+        members.clear()
+        members.addAll(trip?.getUserIds() ?: emptyList())
 
         startDate = trip?.startDate ?: startDate
         endDate = trip?.endDate ?: endDate

@@ -36,6 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -215,13 +217,45 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
+            var showRemoveId by remember { mutableStateOf<UUID?>(null) }
+
             users.forEachIndexed { index, userId ->
                 val name = when {
                     index == 0 -> model.user.name
                     else -> model.getUserEmail(userId) ?: "User $userId"
                 }
-                MemberItem(name = name)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MemberItem(name = name)
+                    if (index != 0) {
+                        IconButton(onClick = { showRemoveId = userId }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Remove user")
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(48.dp))
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            if (showRemoveId != null) {
+                AlertDialog(
+                    onDismissRequest = { showRemoveId = null },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            model.removeUserFromTrip(trip.id, showRemoveId!!)
+                            showRemoveId = null
+                        }) { Text("Remove") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showRemoveId = null }) { Text("Cancel") }
+                    },
+                    text = { Text("Remove this user from the trip?") }
+                )
             }
         }
     }

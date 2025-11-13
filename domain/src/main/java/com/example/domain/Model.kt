@@ -107,6 +107,13 @@ class Model : Publisher() {
         return added
     }
 
+    fun removeUserFromTrip(tripId: UUID, userId: UUID): Boolean {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val removed = trip.removeUserFromTrip(userId)
+        if (removed) notifySubscribers()
+        return removed
+    }
+
     fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         val result = trip.updateDates(newStart, newEnd)
