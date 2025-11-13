@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -228,8 +229,15 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(text = dateText, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    IconButton(onClick = { open = true }) {
-                        Icon(painter = painterResource(id = R.drawable.ic_launcher_background), contentDescription = "Open date picker")
+                    IconButton(
+                        onClick = { open = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "Open date picker",
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
 
