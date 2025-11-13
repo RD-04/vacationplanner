@@ -50,6 +50,7 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 import java.time.ZoneId
 import java.time.Instant
+import java.time.ZoneOffset
 
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerState
@@ -80,9 +81,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     fun SettingsPage() {
         var tripTitle by remember { mutableStateOf(viewModel.name) }
         val navigator = LocalNavigator.currentOrThrow
-        val zone = ZoneId.systemDefault()
-        val startMillisInit = trip.startDate.atStartOfDay(zone).toInstant().toEpochMilli()
-        val endMillisInit = trip.endDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        // DatePicker works with epoch millis representing the selected date at UTC midnight.
+        val startMillisInit = trip.startDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val endMillisInit = trip.endDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
         val startState = rememberDatePickerState(initialSelectedDateMillis = startMillisInit)
         val endState = rememberDatePickerState(initialSelectedDateMillis = endMillisInit)
@@ -100,12 +101,12 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             SaveButton {
                 model.updateTripName(trip.id, tripTitle)
 
-                // Persist selected dates (if any) back to model
+                // Persist selected dates (if any) back to model interpreting millis as UTC
                 val startMillis = startState.selectedDateMillis ?: startMillisInit
                 val endMillis = endState.selectedDateMillis ?: endMillisInit
 
-                val newStart = Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate()
-                val newEnd = Instant.ofEpochMilli(endMillis).atZone(zone).toLocalDate()
+                val newStart = Instant.ofEpochMilli(startMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                val newEnd = Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).toLocalDate()
 
                 model.updateTripDates(trip.id, newStart, newEnd)
                 model.detach(viewModel)
@@ -205,7 +206,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun TripDates(startState: DatePickerState, endState: DatePickerState) {
-        val zone = ZoneId.systemDefault()
+        val utc = ZoneOffset.UTC
         val formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy")
 
         @Composable
@@ -214,7 +215,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
 
             // display text for currently selected date
             val dateText = state.selectedDateMillis?.let { millis ->
-                Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().format(formatter)
+                Instant.ofEpochMilli(millis).atZone(utc).toLocalDate().format(formatter)
             } ?: "Select date"
 
             Column(modifier = Modifier.fillMaxWidth()) {
