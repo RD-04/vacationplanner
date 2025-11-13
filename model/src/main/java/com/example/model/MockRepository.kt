@@ -1,6 +1,7 @@
 package com.example.model
 
 import com.example.domain.Event
+import com.example.domain.Repository
 import com.example.domain.Trip
 import com.example.domain.User
 import java.util.UUID
@@ -10,7 +11,8 @@ import java.util.UUID
  * Stores data in-memory using mutable maps.
  */
 class MockRepository : Repository {
-    
+
+
     private val users: MutableMap<UUID, User> = mutableMapOf()
     private val trips: MutableMap<UUID, Trip> = mutableMapOf()
     private val events: MutableMap<UUID, Event> = mutableMapOf()
@@ -23,6 +25,18 @@ class MockRepository : Repository {
     override suspend fun initialize(): Boolean {
         isInitialized = true
         return true
+    }
+
+    override suspend fun getUserByEmail(email: String): User? {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun signUpUser(email: String, password: String): User? {
+        TODO("Not yet implemented")
+    }
+
+    override suspend fun signInUser(email: String, password: String): User? {
+        TODO("Not yet implemented")
     }
     
     override suspend fun close() {
@@ -38,12 +52,6 @@ class MockRepository : Repository {
     // User operations
     override suspend fun getUserById(userId: UUID): User? {
         requireInitialized()
-        return users[userId]
-    }
-    
-    override suspend fun getUserByUsername(username: String): User? {
-        requireInitialized()
-        val userId = usersByUsername[username] ?: return null
         return users[userId]
     }
     

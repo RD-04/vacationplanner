@@ -1,6 +1,7 @@
 package com.example.model
 
 import com.example.domain.Event
+import com.example.domain.Repository
 import com.example.domain.Trip
 import com.example.domain.User
 import java.util.UUID
@@ -11,10 +12,6 @@ class DBInterface(private val repository: Repository) {
     // User operations
     suspend fun getUserById(userId: UUID): User? {
         return repository.getUserById(userId)
-    }
-    
-    suspend fun getUserByUsername(username: String): User? {
-        return repository.getUserByUsername(username)
     }
     
     suspend fun saveUser(user: User): Boolean {

@@ -2,9 +2,15 @@ package com.example.model
 
 import com.example.domain.*
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.OtpType
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
+import java.security.Provider
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -43,9 +49,11 @@ class DBRepository(
                 supabaseKey = supabaseAnonKey
             ) {
                 install(Postgrest)
+                install(Auth)
             }
-        isInitialized = true
-        return true
+
+            isInitialized = true
+            return true
         } catch (e: Exception) {
             e.printStackTrace()
             return false
@@ -58,12 +66,67 @@ class DBRepository(
     }
     
     // ==================== USER OPERATIONS ====================
+
+    override suspend fun getUserByEmail(email: String): User? {
+        requireInitialized()
+        println(email)
+        return try {
+
+            val dto = supabase.from("user").select() {
+                    filter {
+                        isIn("email", listOf(email))
+                    }
+                }.decodeSingle<UserDTO>()
+
+            mapUserDTOToDomain(dto)
+        } catch (e: Exception) {
+            println(e)
+            null
+        }
+    }
+
+    override suspend fun signUpUser(email: String, password: String): User? {
+        requireInitialized()
+        return try {
+            val userInfo = supabase.auth.signUpWith(Email) {
+                this.email = email
+                this.password = password
+            }
+
+            val user = getUserByEmail(email)!!
+            user.loggedIn = true
+            user
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    override suspend fun signInUser(email: String, password: String): User? {
+        requireInitialized()
+
+        return try {
+            val userInfo = supabase.auth.signInWith(Email) {
+                this.email = email
+                this.password = password
+            }
+
+            println("got user yippee $userInfo")
+            val user = getUserByEmail(email)!!
+            println("returning user")
+            user.loggedIn = true
+            user
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
     
     override suspend fun getUserById(userId: UUID): User? {
         requireInitialized()
         return try {
             // Note: "user" is a reserved word in PostgreSQL, but Supabase handles it
-            val dto = supabase.from("\"user\"")
+            val dto = supabase.from("user")
                 .select {
                     filter {
                         eq("user_id", userId.toString())
@@ -82,7 +145,7 @@ class DBRepository(
         requireInitialized()
         return try {
             val dto = mapUserDomainToDTO(user)
-            supabase.from("\"user\"")
+            supabase.from("user")
                 .insert(dto)
             true
         } catch (e: Exception) {
@@ -95,7 +158,7 @@ class DBRepository(
         requireInitialized()
         return try {
             val dto = mapUserDomainToDTO(user)
-            supabase.from("\"user\"")
+            supabase.from("user")
                 .update(dto) {
                     filter {
                         eq("user_id", user.id.toString())
@@ -111,7 +174,7 @@ class DBRepository(
     override suspend fun deleteUser(userId: UUID): Boolean {
         requireInitialized()
         return try {
-            supabase.from("\"user\"")
+            supabase.from("user")
                 .delete {
                     filter {
                         eq("user_id", userId.toString())
@@ -697,12 +760,13 @@ class DBRepository(
                 is Transport -> "transport"
                 is Activity -> "activity"
                 is Food -> "food"
+                else -> throw UnsupportedOperationException("Unsupported event type")
             },
             trip_id = tripId.toString()
         )
     }
     
-    private fun mapAccommodationDTOToDomain(
+    private suspend fun mapAccommodationDTOToDomain(
         eventDTO: EventDTO,
         accommodationDTO: AccommodationEventDTO
     ): Accommodation {
@@ -710,8 +774,7 @@ class DBRepository(
         // We need to get trip dates as a workaround
         // TODO: This is a limitation - accommodation dates should be stored in the schema
         val tripDTO = try {
-            supabase.from("trip")
-                .select {
+            supabase.from("trip").select {
                     filter {
                         eq("trip_id", eventDTO.trip_id)
                     }

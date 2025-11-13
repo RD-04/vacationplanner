@@ -1,35 +1,35 @@
-package com.example.model
+package com.example.domain
 
-import com.example.domain.Event
-import com.example.domain.Trip
-import com.example.domain.User
 import java.util.UUID
-
-
 
 interface Repository {
     // User operations
+    suspend fun signUpUser(email: String, password: String): User?
+
+    suspend fun signInUser(email: String, password: String): User?
+
+    suspend fun getUserByEmail(email: String): User?
+
     suspend fun getUserById(userId: UUID): User?
     suspend fun saveUser(user: User): Boolean
     suspend fun updateUser(user: User): Boolean
     suspend fun deleteUser(userId: UUID): Boolean
-    
+
     // Trip operations
     suspend fun getTripById(tripId: UUID): Trip?
     suspend fun getTripsByUserId(userId: UUID): List<Trip>
     suspend fun saveTrip(trip: Trip): Boolean
     suspend fun updateTrip(trip: Trip): Boolean
     suspend fun deleteTrip(tripId: UUID): Boolean
-    
+
     // Event operations
     suspend fun getEventById(eventId: UUID): Event?
     suspend fun getEventsByTripId(tripId: UUID): List<Event>
     suspend fun saveEvent(event: Event, tripId: UUID): Boolean
     suspend fun updateEvent(event: Event): Boolean
     suspend fun deleteEvent(eventId: UUID): Boolean
-    
+
     // Connection management
     suspend fun initialize(): Boolean
     suspend fun close()
 }
-

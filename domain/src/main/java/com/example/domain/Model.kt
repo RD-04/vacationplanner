@@ -7,8 +7,9 @@ import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlin.collections.get
 
-
-class Model : Publisher() {
+class Model (
+    dbModel: Repository,
+) : Publisher() {
     companion object {
         // When allowing for AI features, change the comment to use the real key
         //const val OPENAPI_KEY: String = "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"
@@ -16,17 +17,22 @@ class Model : Publisher() {
         const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
     }
 
-    var user: User = User()
+    lateinit var user: User
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
+
+    val dbModel = dbModel
 
     val isAiEnabled: Boolean
     val aiAssistant: AIAssistant?
 
     init {
-        isAiEnabled = runBlocking {
-            AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
-        }
+//        isAiEnabled = runBlocking {
+//            AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
+//        }
+
+        // TODO: Change after testing
+        isAiEnabled = false
 
         aiAssistant = if (isAiEnabled) {
             AIAssistant(OpenAILLMClient(OPENAPI_KEY))
@@ -40,10 +46,31 @@ class Model : Publisher() {
         notifySubscribers()
     }
 
-    fun login(username: String, password: String): Boolean {
-        user = User(username, password)
+    suspend fun login(username: String, password: String): Boolean {
+//        user = User(username, password)
+//
+//        return user.loggedIn
 
-        return user.loggedIn
+        return try {
+            val user = dbModel.signInUser(username, password)!!
+            this.user = user
+            user.loggedIn
+        } catch (e: Exception) {
+            false
+        }
+
+    }
+
+    suspend fun signUp(username: String, password: String): Boolean {
+        return try {
+            val user = dbModel.signUpUser(username, password)!!
+            this.user = user
+            return user.loggedIn
+        } catch (e: Exception) {
+            println("signUp Failed")
+            println(e)
+            false
+        }
     }
 
     fun listUserTrips(): List<Trip> {

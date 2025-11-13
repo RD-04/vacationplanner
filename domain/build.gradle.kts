@@ -19,6 +19,7 @@ dependencies {
     implementation(libs.koog.executor.openai.client)
     implementation(libs.koog.features.event.handler)
     testImplementation(kotlin("test"))
+    testImplementation(project(":model"))
 }
 
 tasks.test {

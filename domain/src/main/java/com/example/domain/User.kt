@@ -44,7 +44,6 @@ class User(username : String = "username", password : String = "password") {
 
     fun listTrips() : List<Trip> {
         verifyStatus()
-
         return trips.toList()
     }
 }

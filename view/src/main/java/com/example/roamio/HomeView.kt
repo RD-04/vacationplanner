@@ -236,16 +236,16 @@ class HomeView (val model: Model) : Screen {
 @Preview(showBackground = true)
 @Composable
 fun GreetingPreview2() {
-    val model = Model()
-    model.login("admin", "1234")
-    val home = HomeView(model)
-
-    RoamioTheme {
-        Column {
-            home.TripListMock(onClick = {})
-            home.LogoutButton(onClick = {})
-        }
-    }
+//    val model = Model()
+//    model.login("admin", "1234")
+//    val home = HomeView(model)
+//
+//    RoamioTheme {
+//        Column {
+//            home.TripListMock(onClick = {})
+//            home.LogoutButton(onClick = {})
+//        }
+//    }
 }
 
 // global
