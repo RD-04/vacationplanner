@@ -56,6 +56,8 @@ class TripSettingsViewModel (val model: Model, trip: Trip) : Subscriber() {
     var members = mutableStateListOf<UUID>().apply {
         addAll(trip.getUserIds())
     }
+    var origin by mutableStateOf(trip.tripProperties.origin)
+    var destination by mutableStateOf(trip.tripProperties.destination)
 
     var startDate by mutableStateOf(trip.startDate)
     var endDate by mutableStateOf(trip.endDate)
@@ -72,6 +74,9 @@ class TripSettingsViewModel (val model: Model, trip: Trip) : Subscriber() {
         // update existing snapshot list to trigger Compose recomposition
         members.clear()
         members.addAll(trip?.getUserIds() ?: emptyList())
+
+        origin = trip?.tripProperties?.origin ?: origin
+        destination = trip?.tripProperties?.destination ?: destination
 
         startDate = trip?.startDate ?: startDate
         endDate = trip?.endDate ?: endDate

@@ -98,6 +98,23 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 title = tripTitle,
                 onValueChange = { tripTitle = it }
             )
+            Spacer(modifier = Modifier.height(12.dp))
+            // Trip origin/destination editable fields
+            Text(text = "From", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(
+                value = viewModel.origin,
+                onValueChange = { viewModel.origin = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = "To", style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(
+                value = viewModel.destination,
+                onValueChange = { viewModel.destination = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
             Spacer(modifier = Modifier.height(32.dp))
             Members(viewModel.members)
             Spacer(modifier = Modifier.height(32.dp))
@@ -105,6 +122,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             Spacer(modifier = Modifier.height(32.dp))
             SaveButton {
                 model.updateTripName(trip.id, tripTitle)
+
+                // Persist origin/destination changes
+                model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination)
 
                 // Persist selected dates (if any) back to model interpreting millis as UTC
                 val startMillis = startState.selectedDateMillis ?: startMillisInit
