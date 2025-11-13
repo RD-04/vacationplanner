@@ -40,6 +40,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.example.domain.Model
 import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 
@@ -73,6 +74,8 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             )
             Spacer(modifier = Modifier.height(32.dp))
             Members(viewModel.members)
+            Spacer(modifier = Modifier.height(32.dp))
+            TripDates()
             Spacer(modifier = Modifier.height(32.dp))
             SaveButton {
                 model.updateTripName(trip.id, tripTitle)
@@ -167,6 +170,17 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 modifier = Modifier.padding(start = 16.dp),
                 style = MaterialTheme.typography.bodyLarge
             )
+        }
+    }
+
+    @Composable
+    fun TripDates() {
+        val formatter = DateTimeFormatter.ofPattern("MMM dd")
+        val dateText = "${trip.startDate.format(formatter)} - ${trip.endDate.format(formatter)}"
+        Column {
+            Text(text = "Trip Dates", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = dateText, style = MaterialTheme.typography.bodyLarge)
         }
     }
 
