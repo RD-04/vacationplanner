@@ -93,11 +93,17 @@ class HomeView (val model: Model) : Screen {
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                TripList(trips = viewModel.trips, onTripClick = { trip ->
-                    navigator.push(TripView(model, trip))
-                }, onDeleteTrip = { trip ->
-                    model.deleteTrip(trip.id)
-                }, model = model)
+                fun onEditClicked(trip: Trip) {
+                    navigator.push(TripSettingsView(model, trip))
+                }
+
+                TripList(
+                    trips = viewModel.trips,
+                    onTripClick = { trip -> navigator.push(TripView(model, trip)) },
+                    onEditTrip = { trip -> onEditClicked(trip) },
+                    onDeleteTrip = { trip -> model.deleteTrip(trip.id) },
+                    model = model
+                )
             }
         }
     }
@@ -131,7 +137,13 @@ fun Logo() {
 
 
 @Composable
-fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip) -> Unit, model: Model) {
+fun TripList(
+    trips: List<Trip>,
+    onTripClick: (Trip) -> Unit,
+    onEditTrip: (Trip) -> Unit,
+    onDeleteTrip: (Trip) -> Unit,
+    model: Model
+) {
     // In a real app, the image would come from the trip data.
     // Here we just cycle through available drawables for demonstration.
     val images = listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground, R.drawable.banner)
@@ -142,6 +154,7 @@ fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip
                 trip = trip,
                 imageResId = imageRes,
                 onClick = { onTripClick(trip) },
+                onEdit = { onEditTrip(trip) },
                 onDelete = { onDeleteTrip(trip) },
                 model = model
             )
@@ -151,7 +164,14 @@ fun TripList(trips: List<Trip>, onTripClick: (Trip) -> Unit, onDeleteTrip: (Trip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit, onDelete: () -> Unit, model: Model) {
+fun TripCard(
+    trip: Trip,
+    imageResId: Int,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    model: Model
+) {
     var showMenu by remember { mutableStateOf(false) }
     val totalCost = trip.getEventIds().sumOf { eventId ->
         model.getEvent(eventId)?.cost ?: 0.0
@@ -200,7 +220,7 @@ fun TripCard(trip: Trip, imageResId: Int, onClick: () -> Unit, onDelete: () -> U
                         text = { Text("Edit") },
                         onClick = {
                             showMenu = false
-                            onClick()
+                            onEdit()
                         })
                     DropdownMenuItem(
                         text = { Text("Delete") },
@@ -262,7 +282,7 @@ fun HomePreview() {
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            TripList(trips = trips, onTripClick = { }, onDeleteTrip = {}, model = model)
+            TripList(trips = trips, onTripClick = { }, onEditTrip = { }, onDeleteTrip = {}, model = model)
         }
     }
 }
