@@ -176,11 +176,10 @@ class MockRepository : Repository {
         return eventIds.mapNotNull { events[it] }
     }
     
-    override suspend fun saveEvent(event: Event): Boolean {
+    override suspend fun saveEvent(event: Event, tripId: UUID): Boolean {
         requireInitialized()
         events[event.id] = event
-        // Note: Event-trip association should be managed separately
-        // as events are associated with trips through day plans
+        // Note: Event-trip association is now via event.trip_id in the schema
         return true
     }
     

@@ -59,8 +59,8 @@ class DBInterface(private val repository: Repository) {
         return repository.getEventsByTripId(tripId)
     }
     
-    suspend fun saveEvent(event: Event): Boolean {
-        return repository.saveEvent(event)
+    suspend fun saveEvent(event: Event, tripId: UUID): Boolean {
+        return repository.saveEvent(event, tripId)
     }
     
     suspend fun updateEvent(event: Event): Boolean {

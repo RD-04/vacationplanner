@@ -10,7 +10,6 @@ import java.util.UUID
 interface Repository {
     // User operations
     suspend fun getUserById(userId: UUID): User?
-    suspend fun getUserByUsername(username: String): User?
     suspend fun saveUser(user: User): Boolean
     suspend fun updateUser(user: User): Boolean
     suspend fun deleteUser(userId: UUID): Boolean
@@ -25,7 +24,7 @@ interface Repository {
     // Event operations
     suspend fun getEventById(eventId: UUID): Event?
     suspend fun getEventsByTripId(tripId: UUID): List<Event>
-    suspend fun saveEvent(event: Event): Boolean
+    suspend fun saveEvent(event: Event, tripId: UUID): Boolean
     suspend fun updateEvent(event: Event): Boolean
     suspend fun deleteEvent(eventId: UUID): Boolean
     

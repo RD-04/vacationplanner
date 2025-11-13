@@ -1,118 +1,841 @@
 package com.example.model
 
-import com.example.domain.Event
-import com.example.domain.Trip
-import com.example.domain.User
+import com.example.domain.*
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.from
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
-
-class DBRepository : Repository {
+/**
+ * Supabase PostgreSQL repository implementation.
+ * 
+ * Usage:
+ * ```
+ * val repository = DBRepository(
+ *     supabaseUrl = "https://your-project.supabase.co",
+ *     supabaseAnonKey = "your-anon-key"
+ * )
+ * repository.initialize()
+ * ```
+ * 
+ * Note: The "user" table name is quoted in queries since it's a PostgreSQL reserved word.
+ * 
+ * Limitations:
+ * - User.id cannot be set from database (it's val in User class)
+ * - User.username is not stored as a property in User class
+ * These should be addressed by refactoring the User domain class.
+ */
+class DBRepository(
+    private val supabaseUrl: String,
+    private val supabaseAnonKey: String
+) : Repository {
     
+    private lateinit var supabase: SupabaseClient
     private var isInitialized = false
     
     override suspend fun initialize(): Boolean {
-        // TODO: Initialize database connection
-        // Example: Initialize Room database, SQLite connection, etc.
+        try {
+            supabase = createSupabaseClient(
+                supabaseUrl = supabaseUrl,
+                supabaseKey = supabaseAnonKey
+            ) {
+                install(Postgrest)
+            }
         isInitialized = true
         return true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return false
+        }
     }
     
     override suspend fun close() {
-        // TODO: Close database connection
+        // Supabase client doesn't need explicit closing
         isInitialized = false
     }
     
-    // User operations
+    // ==================== USER OPERATIONS ====================
+    
     override suspend fun getUserById(userId: UUID): User? {
         requireInitialized()
-        // TODO: Implement database query to get user by ID
-        return null
-    }
-    
-    override suspend fun getUserByUsername(username: String): User? {
-        requireInitialized()
-        // TODO: Implement database query to get user by username
-        return null
+        return try {
+            // Note: "user" is a reserved word in PostgreSQL, but Supabase handles it
+            val dto = supabase.from("\"user\"")
+                .select {
+                    filter {
+                        eq("user_id", userId.toString())
+                    }
+                }
+                .decodeSingle<UserDTO>()
+            
+            mapUserDTOToDomain(dto)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
     
     override suspend fun saveUser(user: User): Boolean {
         requireInitialized()
-        // TODO: Implement database insert for user
-        return false
+        return try {
+            val dto = mapUserDomainToDTO(user)
+            supabase.from("\"user\"")
+                .insert(dto)
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
     override suspend fun updateUser(user: User): Boolean {
         requireInitialized()
-        // TODO: Implement database update for user
-        return false
+        return try {
+            val dto = mapUserDomainToDTO(user)
+            supabase.from("\"user\"")
+                .update(dto) {
+                    filter {
+                        eq("user_id", user.id.toString())
+                    }
+                }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
     override suspend fun deleteUser(userId: UUID): Boolean {
         requireInitialized()
-        // TODO: Implement database delete for user
-        return false
+        return try {
+            supabase.from("\"user\"")
+                .delete {
+                    filter {
+                        eq("user_id", userId.toString())
+                    }
+                }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
-    // Trip operations
+    // ==================== TRIP OPERATIONS ====================
+    
     override suspend fun getTripById(tripId: UUID): Trip? {
         requireInitialized()
-        // TODO: Implement database query to get trip by ID
-        return null
+        return try {
+            // Get trip
+            val tripDTO = supabase.from("trip")
+                .select {
+                    filter {
+                        eq("trip_id", tripId.toString())
+                    }
+                }
+                .decodeSingle<TripDTO>()
+            
+            // Get users for this trip
+            val userTripDTOs = supabase.from("user_trip")
+                .select {
+                    filter {
+                        eq("trip_id", tripId.toString())
+                    }
+                }
+                .decodeList<UserTripDTO>()
+            
+            // Get events for this trip (events now have trip_id directly)
+            val eventDTOs = supabase.from("event")
+                .select {
+                    filter {
+                        eq("trip_id", tripId.toString())
+                    }
+                }
+                .decodeList<EventDTO>()
+            
+            mapTripDTOToDomain(tripDTO, userTripDTOs, eventDTOs)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
     
     override suspend fun getTripsByUserId(userId: UUID): List<Trip> {
         requireInitialized()
-        // TODO: Implement database query to get trips by user ID
-        return emptyList()
+        return try {
+            // Get user_trip associations
+            val userTripDTOs = supabase.from("user_trip")
+                .select {
+                    filter {
+                        eq("user_id", userId.toString())
+                    }
+                }
+                .decodeList<UserTripDTO>()
+            
+            if (userTripDTOs.isEmpty()) return emptyList()
+            
+            val tripIds = userTripDTOs.map { UUID.fromString(it.trip_id) }
+            
+            // Get all trips
+            val trips = tripIds.mapNotNull { tripId ->
+                getTripById(tripId)
+            }
+            
+            trips
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
     }
     
     override suspend fun saveTrip(trip: Trip): Boolean {
         requireInitialized()
-        // TODO: Implement database insert for trip
-        return false
+        return try {
+            // Save trip
+            val tripDTO = mapTripDomainToDTO(trip)
+            supabase.from("trip")
+                .insert(tripDTO)
+            
+            // Save user_trip associations (composite key, no user_trip_id)
+            for (userId in trip.users) {
+                val userTripDTO = UserTripDTO(
+                    user_id = userId.toString(),
+                    trip_id = trip.id.toString(),
+                    role = if (userId == trip.primaryUserId) "owner" else "member"
+                )
+                supabase.from("user_trip")
+                    .insert(userTripDTO)
+            }
+            
+            // Note: Events are now linked to trips via event.trip_id
+            // Day plans (date associations) are not stored in the new schema
+            // Events will need to be saved separately with their trip_id set
+            
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
     override suspend fun updateTrip(trip: Trip): Boolean {
         requireInitialized()
-        // TODO: Implement database update for trip
-        return false
+        return try {
+            // Update trip
+            val tripDTO = mapTripDomainToDTO(trip)
+            supabase.from("trip")
+                .update(tripDTO) {
+                    filter {
+                        eq("trip_id", trip.id.toString())
+                    }
+                }
+            
+            // Update user_trip associations (delete old, insert new)
+            supabase.from("user_trip")
+                .delete {
+                    filter {
+                        eq("trip_id", trip.id.toString())
+                    }
+                }
+            
+            for (userId in trip.users) {
+                val userTripDTO = UserTripDTO(
+                    user_id = userId.toString(),
+                    trip_id = trip.id.toString(),
+                    role = if (userId == trip.primaryUserId) "owner" else "member"
+                )
+                supabase.from("user_trip")
+                    .insert(userTripDTO)
+            }
+            
+            // Note: Events are now linked to trips via event.trip_id
+            // Day plans (date associations) are not stored in the new schema
+            
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
     override suspend fun deleteTrip(tripId: UUID): Boolean {
         requireInitialized()
-        // TODO: Implement database delete for trip
-        return false
+        return try {
+            // Delete events for this trip (cascade should handle this, but being explicit)
+            supabase.from("event")
+                .delete {
+                    filter {
+                        eq("trip_id", tripId.toString())
+                    }
+                }
+            
+            // Delete user_trip associations
+            supabase.from("user_trip")
+                .delete {
+                    filter {
+                        eq("trip_id", tripId.toString())
+                    }
+                }
+            
+            // Delete trip
+            supabase.from("trip")
+                .delete {
+                    filter {
+                        eq("trip_id", tripId.toString())
+                    }
+                }
+            
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
-    // Event operations
+    // ==================== EVENT OPERATIONS ====================
+    
     override suspend fun getEventById(eventId: UUID): Event? {
         requireInitialized()
-        // TODO: Implement database query to get event by ID
-        return null
+        return try {
+            // Get base event
+            val eventDTO = supabase.from("event")
+                .select {
+                    filter {
+                        eq("event_id", eventId.toString())
+                    }
+                }
+                .decodeSingle<EventDTO>()
+            
+            // Get subtype based on event_type
+            when (eventDTO.event_type) {
+                "accommodation" -> {
+                    val accommodationDTO = supabase.from("accommodation_event")
+                        .select {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                        .decodeSingle<AccommodationEventDTO>()
+                    mapAccommodationDTOToDomain(eventDTO, accommodationDTO)
+                }
+                "transport" -> {
+                    val transportDTO = supabase.from("transport_event")
+                        .select {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                        .decodeSingle<TransportEventDTO>()
+                    mapTransportDTOToDomain(eventDTO, transportDTO)
+                }
+                "activity" -> {
+                    val activityDTO = supabase.from("activity_event")
+                        .select {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                        .decodeSingle<ActivityEventDTO>()
+                    
+                    // Get participants (activity_id is now event_id)
+                    val participantDTOs = supabase.from("activity_participant")
+                        .select {
+                            filter {
+                                eq("activity_id", eventId.toString())
+                            }
+                        }
+                        .decodeList<ActivityParticipantDTO>()
+                    
+                    mapActivityDTOToDomain(eventDTO, activityDTO, participantDTOs)
+                }
+                "food" -> {
+                    val foodDTO = supabase.from("food_event")
+                        .select {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                        .decodeSingle<FoodEventDTO>()
+                    mapFoodDTOToDomain(eventDTO, foodDTO)
+                }
+                else -> null
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
     }
     
     override suspend fun getEventsByTripId(tripId: UUID): List<Event> {
         requireInitialized()
-        // TODO: Implement database query to get events by trip ID
-        return emptyList()
+        return try {
+            // Get events directly (events now have trip_id)
+            val eventDTOs = supabase.from("event")
+                .select {
+                    filter {
+                        eq("trip_id", tripId.toString())
+                    }
+                }
+                .decodeList<EventDTO>()
+            
+            if (eventDTOs.isEmpty()) return emptyList()
+            
+            // Get all events with their subtypes
+            val events = eventDTOs.mapNotNull { eventDTO ->
+                getEventById(UUID.fromString(eventDTO.event_id))
+            }
+            
+            events
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
     }
     
-    override suspend fun saveEvent(event: Event): Boolean {
+    override suspend fun saveEvent(event: Event, tripId: UUID): Boolean {
         requireInitialized()
-        // TODO: Implement database insert for event
-        return false
+        return try {
+            // Save base event (with trip_id)
+            val eventDTO = mapEventDomainToDTO(event, tripId)
+            supabase.from("event")
+                .insert(eventDTO)
+            
+            // Save subtype
+            when (event) {
+                is Accommodation -> {
+                    val accommodationDTO = mapAccommodationDomainToDTO(event)
+                    supabase.from("accommodation_event")
+                        .insert(accommodationDTO)
+                }
+                is Transport -> {
+                    val transportDTO = mapTransportDomainToDTO(event)
+                    supabase.from("transport_event")
+                        .insert(transportDTO)
+                }
+                is Activity -> {
+                    val activityDTO = mapActivityDomainToDTO(event)
+                    supabase.from("activity_event")
+                        .insert(activityDTO)
+                    
+                    // Save participants (composite key, no activity_participant_id)
+                    for (participantId in event.participants) {
+                        val participantDTO = ActivityParticipantDTO(
+                            activity_id = event.id.toString(), // activity_id is event_id
+                            user_id = participantId.toString()
+                        )
+                        supabase.from("activity_participant")
+                            .insert(participantDTO)
+                    }
+                }
+                is Food -> {
+                    val foodDTO = mapFoodDomainToDTO(event)
+                    supabase.from("food_event")
+                        .insert(foodDTO)
+                }
+            }
+            
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
     override suspend fun updateEvent(event: Event): Boolean {
         requireInitialized()
-        // TODO: Implement database update for event
-        return false
+        return try {
+            // Get existing event to get trip_id
+            val existingEventDTO = supabase.from("event")
+                .select {
+                    filter {
+                        eq("event_id", event.id.toString())
+                    }
+                }
+                .decodeSingle<EventDTO>()
+            
+            // Update base event (preserve trip_id)
+            val eventDTO = mapEventDomainToDTO(event, UUID.fromString(existingEventDTO.trip_id))
+            supabase.from("event")
+                .update(eventDTO) {
+                    filter {
+                        eq("event_id", event.id.toString())
+                    }
+                }
+            
+            // Update subtype
+            when (event) {
+                is Accommodation -> {
+                    val accommodationDTO = mapAccommodationDomainToDTO(event)
+                    supabase.from("accommodation_event")
+                        .update(accommodationDTO) {
+                            filter {
+                                eq("event_id", event.id.toString())
+                            }
+                        }
+                }
+                is Transport -> {
+                    val transportDTO = mapTransportDomainToDTO(event)
+                    supabase.from("transport_event")
+                        .update(transportDTO) {
+                            filter {
+                                eq("event_id", event.id.toString())
+                            }
+                        }
+                }
+                is Activity -> {
+                    val activityDTO = mapActivityDomainToDTO(event)
+                    supabase.from("activity_event")
+                        .update(activityDTO) {
+                            filter {
+                                eq("event_id", event.id.toString())
+                            }
+                        }
+                    
+                    // Update participants (delete old, insert new)
+                    supabase.from("activity_participant")
+                        .delete {
+                            filter {
+                                eq("activity_id", event.id.toString()) // activity_id is event_id
+                            }
+                        }
+                    
+                    for (participantId in event.participants) {
+                        val participantDTO = ActivityParticipantDTO(
+                            activity_id = event.id.toString(), // activity_id is event_id
+                            user_id = participantId.toString()
+                        )
+                        supabase.from("activity_participant")
+                            .insert(participantDTO)
+                    }
+                }
+                is Food -> {
+                    val foodDTO = mapFoodDomainToDTO(event)
+                    supabase.from("food_event")
+                        .update(foodDTO) {
+                            filter {
+                                eq("event_id", event.id.toString())
+                            }
+                        }
+                }
+            }
+            
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
     
     override suspend fun deleteEvent(eventId: UUID): Boolean {
         requireInitialized()
-        // TODO: Implement database delete for event
-        return false
+        return try {
+            // Get event type first to know which subtype to delete
+            val eventDTO = supabase.from("event")
+                .select {
+                    filter {
+                        eq("event_id", eventId.toString())
+                    }
+                }
+                .decodeSingle<EventDTO>()
+            
+            // Delete subtype first
+            when (eventDTO.event_type) {
+                "accommodation" -> {
+                    supabase.from("accommodation_event")
+                        .delete {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                }
+                "transport" -> {
+                    supabase.from("transport_event")
+                        .delete {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                }
+                "activity" -> {
+                    // Delete participants (activity_id is event_id)
+                    supabase.from("activity_participant")
+                        .delete {
+                            filter {
+                                eq("activity_id", eventId.toString())
+                            }
+                        }
+                    
+                    // Delete activity
+                    supabase.from("activity_event")
+                        .delete {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                }
+                "food" -> {
+                    supabase.from("food_event")
+                        .delete {
+                            filter {
+                                eq("event_id", eventId.toString())
+                            }
+                        }
+                }
+            }
+            
+            // Delete base event (cascade will handle subtypes)
+            supabase.from("event")
+                .delete {
+                    filter {
+                        eq("event_id", eventId.toString())
+                    }
+                }
+            
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+    
+    // ==================== MAPPING FUNCTIONS ====================
+    
+    private fun mapUserDTOToDomain(dto: UserDTO): User {
+        // Note: User class has id as val, so we cannot set it from database
+        // This is a limitation - User class should be refactored to allow setting id
+        // For now, we create a new User (no username in new schema, using email as identifier)
+        // The id will be randomly generated, which doesn't match the database
+        // TODO: Refactor User class to allow setting id from database
+        val user = User(dto.email, "") // Using email as username placeholder
+        user.name = dto.name
+        // Note: user.id cannot be set as it's val and generated in constructor
+        return user
+    }
+    
+    private fun mapUserDomainToDTO(user: User): UserDTO {
+        // Note: User class doesn't expose email as a property
+        // We'll need to store email separately or refactor User class
+        // For now, we'll use a placeholder - this should be fixed by refactoring User
+        // TODO: Add email property to User class
+        val email = "user_${user.id}@example.com" // Placeholder - should be actual email
+        
+        return UserDTO(
+            user_id = user.id.toString(),
+            name = user.name,
+            email = email
+        )
+    }
+    
+    private fun mapTripDTOToDomain(
+        tripDTO: TripDTO,
+        userTripDTOs: List<UserTripDTO>,
+        eventDTOs: List<EventDTO>
+    ): Trip {
+        // Find primary user (owner) or use first user
+        val primaryUserId = userTripDTOs.firstOrNull { it.role == "owner" }?.user_id
+            ?: userTripDTOs.firstOrNull()?.user_id
+            ?: throw IllegalStateException("Trip must have at least one user")
+        
+        val tripProperties = TripProperties(
+            priceRange = TripPropertyPriceRange.valueOf(tripDTO.price_range),
+            location = tripDTO.location,
+            intensity = TripPropertyIntensity.MEDIUM // Default since not in schema
+        )
+        
+        val trip = Trip(
+            name = tripDTO.name,
+            primaryUserId = UUID.fromString(primaryUserId),
+            startDate = LocalDate.parse(tripDTO.start_date),
+            endDate = LocalDate.parse(tripDTO.end_date),
+            tripProperties = tripProperties
+        )
+        
+        // Set id from database (Trip.id is var, so we can set it)
+        trip.id = UUID.fromString(tripDTO.trip_id)
+        
+        // Add users
+        trip.users.clear()
+        trip.users.addAll(userTripDTOs.map { UUID.fromString(it.user_id) })
+        
+        // Note: Day plans (date associations) are not stored in the new schema
+        // Events are linked to trips via event.trip_id, but dates are not stored
+        // This is a limitation - day plans cannot be fully reconstructed from the database
+        
+        return trip
+    }
+    
+    private fun mapTripDomainToDTO(trip: Trip): TripDTO {
+        return TripDTO(
+            trip_id = trip.id.toString(),
+            name = trip.name,
+            start_date = trip.startDate.toString(),
+            end_date = trip.endDate.toString(),
+            price_range = trip.tripProperties.priceRange.name,
+            location = trip.tripProperties.location
+        )
+    }
+    
+    private fun mapEventDTOToDomain(eventDTO: EventDTO): Event {
+        // This is a helper that won't be used directly since we need subtype info
+        throw UnsupportedOperationException("Use specific subtype mapping functions")
+    }
+    
+    private fun mapEventDomainToDTO(event: Event, tripId: UUID): EventDTO {
+        return EventDTO(
+            event_id = event.id.toString(),
+            name = event.name,
+            description = event.description,
+            location = event.location,
+            cost = event.cost,
+            is_booked = event.isBooked,
+            source = event.source,
+            event_type = when (event) {
+                is Accommodation -> "accommodation"
+                is Transport -> "transport"
+                is Activity -> "activity"
+                is Food -> "food"
+            },
+            trip_id = tripId.toString()
+        )
+    }
+    
+    private fun mapAccommodationDTOToDomain(
+        eventDTO: EventDTO,
+        accommodationDTO: AccommodationEventDTO
+    ): Accommodation {
+        // Note: Schema doesn't store check_in_date/check_out_date in accommodation_event
+        // We need to get trip dates as a workaround
+        // TODO: This is a limitation - accommodation dates should be stored in the schema
+        val tripDTO = try {
+            supabase.from("trip")
+                .select {
+                    filter {
+                        eq("trip_id", eventDTO.trip_id)
+                    }
+                }
+                .decodeSingle<TripDTO>()
+        } catch (e: Exception) {
+            null
+        }
+        
+        // Use trip start/end dates as fallback, or use today/tomorrow
+        val checkInDate = tripDTO?.let { LocalDate.parse(it.start_date) } ?: LocalDate.now()
+        val checkOutDate = tripDTO?.let { LocalDate.parse(it.end_date) } ?: checkInDate.plusDays(1)
+        
+        return Accommodation(
+            eventId = UUID.fromString(eventDTO.event_id),
+            eventName = eventDTO.name,
+            eventDescription = eventDTO.description,
+            eventLocation = eventDTO.location,
+            eventCost = eventDTO.cost,
+            eventIsBooked = eventDTO.is_booked,
+            checkInDate = checkInDate,
+            checkOutDate = checkOutDate,
+            checkInTime = accommodationDTO.check_in_time,
+            checkOutTime = accommodationDTO.check_out_time,
+            eventSource = eventDTO.source
+        )
+    }
+    
+    private fun mapAccommodationDomainToDTO(event: Accommodation): AccommodationEventDTO {
+        return AccommodationEventDTO(
+            event_id = event.id.toString(), // event_id is primary key
+            check_in_time = event.checkInTime,
+            check_out_time = event.checkOutTime
+            // Note: check_in_date and check_out_date are not stored in schema
+        )
+    }
+    
+    private fun mapTransportDTOToDomain(
+        eventDTO: EventDTO,
+        transportDTO: TransportEventDTO
+    ): Transport {
+        return Transport(
+            eventId = UUID.fromString(eventDTO.event_id),
+            eventName = eventDTO.name,
+            eventDescription = eventDTO.description,
+            eventLocation = eventDTO.location,
+            eventCost = eventDTO.cost,
+            eventIsBooked = eventDTO.is_booked,
+            startDateTime = LocalDateTime.parse(transportDTO.start_date_time),
+            endDateTime = LocalDateTime.parse(transportDTO.end_date_time),
+            transportType = transportDTO.transport_type,
+            departureLocation = transportDTO.departure_location,
+            arrivalLocation = transportDTO.arrival_location,
+            eventSource = eventDTO.source
+        )
+    }
+    
+    private fun mapTransportDomainToDTO(event: Transport): TransportEventDTO {
+        return TransportEventDTO(
+            event_id = event.id.toString(), // event_id is primary key
+            start_date_time = event.startDateTime.toString(),
+            end_date_time = event.endDateTime.toString(),
+            transport_type = event.transportType,
+            departure_location = event.departureLocation,
+            arrival_location = event.arrivalLocation
+        )
+    }
+    
+    private fun mapActivityDTOToDomain(
+        eventDTO: EventDTO,
+        activityDTO: ActivityEventDTO,
+        participantDTOs: List<ActivityParticipantDTO>
+    ): Activity {
+        return Activity(
+            eventId = UUID.fromString(eventDTO.event_id),
+            eventName = eventDTO.name,
+            eventDescription = eventDTO.description,
+            eventLocation = eventDTO.location,
+            eventCost = eventDTO.cost,
+            eventIsBooked = eventDTO.is_booked,
+            startDateTime = LocalDateTime.parse(activityDTO.start_date_time),
+            endDateTime = LocalDateTime.parse(activityDTO.end_date_time),
+            activityType = activityDTO.activity_type,
+            requiresBooking = activityDTO.requires_booking,
+            participants = participantDTOs.map { UUID.fromString(it.user_id) },
+            eventSource = eventDTO.source
+        )
+    }
+    
+    private fun mapActivityDomainToDTO(event: Activity): ActivityEventDTO {
+        return ActivityEventDTO(
+            event_id = event.id.toString(), // event_id is primary key
+            start_date_time = event.startDateTime.toString(),
+            end_date_time = event.endDateTime.toString(),
+            activity_type = event.activityType,
+            requires_booking = event.requiresBooking
+        )
+    }
+    
+    private fun mapFoodDTOToDomain(
+        eventDTO: EventDTO,
+        foodDTO: FoodEventDTO
+    ): Food {
+        return Food(
+            eventId = UUID.fromString(eventDTO.event_id),
+            eventName = eventDTO.name,
+            eventDescription = eventDTO.description,
+            eventLocation = eventDTO.location,
+            eventCost = eventDTO.cost,
+            eventIsBooked = eventDTO.is_booked,
+            startDateTime = LocalDateTime.parse(foodDTO.start_date_time),
+            endDateTime = LocalDateTime.parse(foodDTO.end_date_time),
+            mealType = foodDTO.meal_type,
+            eventSource = eventDTO.source
+        )
+    }
+    
+    private fun mapFoodDomainToDTO(event: Food): FoodEventDTO {
+        return FoodEventDTO(
+            event_id = event.id.toString(), // event_id is primary key
+            start_date_time = event.startDateTime.toString(),
+            end_date_time = event.endDateTime.toString(),
+            meal_type = event.mealType
+        )
     }
     
     private fun requireInitialized() {
@@ -121,4 +844,3 @@ class DBRepository : Repository {
         }
     }
 }
-
