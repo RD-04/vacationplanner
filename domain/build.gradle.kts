@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.koog.features.event.handler)
     testImplementation(kotlin("test"))
     testImplementation(project(":model"))
+    // For Groovy Gradle
+    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1") // Or the latest version
 }
 
 tasks.test {

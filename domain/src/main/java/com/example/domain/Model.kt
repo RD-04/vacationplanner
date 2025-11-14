@@ -33,7 +33,6 @@ class Model (
 //            AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
 //        }
 
-        // TODO: Change after testing
         isAiEnabled = false
 
         aiAssistant = if (isAiEnabled) {
