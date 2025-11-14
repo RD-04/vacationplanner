@@ -226,7 +226,7 @@ class DBRepository(
         }
     }
     
-    override suspend fun getTripsByUserId(userId: UUID): List<Trip> {
+    override suspend fun getTripsByUserId(userId: UUID): MutableList<Trip> {
         requireInitialized()
         return try {
             // Get user_trip associations
@@ -237,21 +237,21 @@ class DBRepository(
                     }
                 }
                 .decodeList<UserTripDTO>()
-            
-            if (userTripDTOs.isEmpty()) return emptyList()
-            
+
+            if (userTripDTOs.isEmpty()) return mutableListOf()
+
             val tripIds = userTripDTOs.map { UUID.fromString(it.trip_id) }
-            
+
             // Get all trips
             val trips = tripIds.mapNotNull { tripId ->
                 getTripById(tripId)
             }
-            
+
             trips
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
-        }
+        } as MutableList<Trip>
     }
     
     override suspend fun saveTrip(trip: Trip): Boolean {

@@ -50,10 +50,7 @@ import com.example.model.DBRepository
 class MainActivity : ComponentActivity() {
     // TODO: Determine if this is the right place to dependency inject
 
-    val dbModel = DBRepository(System.getenv("supabaseUrl")!!,
-        System.getenv("supabaseAPIKey")!!)
-
-
+    val dbModel = DBRepository("filler", "filler")
 
     override fun onCreate(savedInstanceState: Bundle?) {
 

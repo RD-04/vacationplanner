@@ -17,7 +17,7 @@ interface Repository {
 
     // Trip operations
     suspend fun getTripById(tripId: UUID): Trip?
-    suspend fun getTripsByUserId(userId: UUID): List<Trip>
+    suspend fun getTripsByUserId(userId: UUID): MutableList<Trip>
     suspend fun saveTrip(trip: Trip): Boolean
     suspend fun updateTrip(trip: Trip): Boolean
     suspend fun deleteTrip(tripId: UUID): Boolean

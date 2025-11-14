@@ -61,8 +61,10 @@ class TripSettingsView (val model: Model, trip: Trip): Screen {
     override fun Content() {
         RoamioTheme {
             Spacer(modifier = Modifier.height(16.dp))
-            PageTitle()
-            SettingsPage()
+            Column (modifier = Modifier.padding(16.dp)) {
+                PageTitle()
+                SettingsPage()
+            }
         }
     }
 

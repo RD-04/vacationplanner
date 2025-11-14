@@ -4,7 +4,7 @@ import java.util.UUID
 
 // TODO: should populate proper fields from db
 class User(username : String = "username", password : String = "password") {
-    val trips: MutableList<Trip> = mutableListOf()
+    var trips: MutableList<Trip> = mutableListOf()
     val id: UUID = UUID.randomUUID()
     var name = "Default User" // todo: populate from db
 

@@ -68,7 +68,7 @@ class HomeView (val model: Model) : Screen {
         val italiana = FontFamily(Font(R.font.italiana))
 
         RoamioTheme {
-            Column {
+            Column (modifier = Modifier.padding(16.dp)) {
                 Spacer(modifier = Modifier.height(24.dp))
                 Row {
                     Text("Welcome " + viewModel.name, style = TextStyle(

@@ -46,6 +46,11 @@ class Model (
         notifySubscribers()
     }
 
+    private suspend fun getUserData() {
+        this.user.trips = dbModel.getTripsByUserId(this.user.id)
+
+    }
+
     suspend fun login(username: String, password: String): Boolean {
 //        user = User(username, password)
 //
@@ -54,6 +59,8 @@ class Model (
         return try {
             val user = dbModel.signInUser(username, password)!!
             this.user = user
+            getUserData()
+
             user.loggedIn
         } catch (e: Exception) {
             false
@@ -65,6 +72,8 @@ class Model (
         return try {
             val user = dbModel.signUpUser(username, password)!!
             this.user = user
+            getUserData()
+
             return user.loggedIn
         } catch (e: Exception) {
             println("signUp Failed")
@@ -85,14 +94,19 @@ class Model (
         user.logout()
     }
 
-    fun createTrip(
+    suspend fun createTrip(
         name: String = "Default Trip",
         primaryUserId: UUID = user.id,
         startDate: LocalDate = LocalDate.now(),
         endDate : LocalDate = LocalDate.now(),
-        tripProperties: TripProperties = TripProperties()): Trip {
+        tripProperties: TripProperties = TripProperties()
+    ): Trip {
+
         val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
         trips[trip.id] = trip
+
+        dbModel.saveTrip(trip)
+
         user.addTrip(trip)
         notifySubscribers()
         return trip

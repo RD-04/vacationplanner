@@ -99,10 +99,10 @@ class MockRepository : Repository {
         return trips[tripId]
     }
     
-    override suspend fun getTripsByUserId(userId: UUID): List<Trip> {
+    override suspend fun getTripsByUserId(userId: UUID): MutableList<Trip> {
         requireInitialized()
-        val tripIds = userTrips[userId] ?: return emptyList()
-        return tripIds.mapNotNull { trips[it] }
+        val tripIds = userTrips[userId] ?: return mutableListOf()
+        return tripIds.mapNotNull { trips[it] } as MutableList<Trip>
     }
     
     override suspend fun saveTrip(trip: Trip): Boolean {
