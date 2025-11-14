@@ -1,8 +1,10 @@
 package com.example.domain
 
 import com.example.model.MockRepository
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.LocalDate
@@ -12,11 +14,26 @@ import kotlin.test.Ignore
 
 class ModelTest {
 
-    private val model = Model(MockRepository())
+    private lateinit var mockRepository: MockRepository
+    private lateinit var dbInterface: DBInterface
+    private lateinit var model: Model
+    
+    @BeforeEach
+    fun setup() = runTest {
+        mockRepository = MockRepository()
+        dbInterface = DBInterface(mockRepository)
+        dbInterface.initialize()
+        model = Model(dbInterface)
+        
+        // Initialize a user for the model (required for createTrip default parameter)
+        val userId = UUID.randomUUID()
+        val user = User(userId, "Test User", "test@example.com")
+        dbInterface.saveUser(user)
+        model.user = user
+    }
 
 	@Test
-	fun createTrip_withDefaultName_and_deleteTrip_behaviour() {
-//		// val model = Model()
+	fun createTrip_withDefaultName_and_deleteTrip_behaviour() = runTest {
 		val userId = UUID.randomUUID()
 
 		// createTrip using default name (named param for primaryUserId)
@@ -32,8 +49,7 @@ class ModelTest {
 	}
 
 	@Test
-	fun updateTripName_success_and_throwsForMissingTrip() {
-//		// val model = Model()
+	fun updateTripName_success_and_throwsForMissingTrip() = runTest {
 		val userId = UUID.randomUUID()
 
 		// create a trip with explicit name
@@ -50,8 +66,7 @@ class ModelTest {
 	}
 
 	@Test
-    fun addEvent_shouldSuccessfullyAddAccommodationEvent() {
-//        // val model = Model()
+    fun addEvent_shouldSuccessfullyAddAccommodationEvent() = runTest {
         val userId = UUID.randomUUID()
         val trip = model.createTrip("Test Trip", userId)
         val tripId = trip.id
@@ -83,8 +98,7 @@ class ModelTest {
     }
 
     @Test
-    fun addEvent_shouldThrowExceptionForNonExistentTrip() {
-        // val model = Model()
+    fun addEvent_shouldThrowExceptionForNonExistentTrip() = runTest {
         val eventId = UUID.randomUUID()
         val nonExistentTripId = UUID.randomUUID()
 
@@ -104,14 +118,13 @@ class ModelTest {
     }
 
     @Test
-    fun addEvent_shouldDetectTimeConflictsForTimedEvents() {
-        // val model = Model()
+    fun addEvent_shouldDetectTimeConflictsForTimedEvents() = runTest {
         val userId = UUID.randomUUID()
         val trip = model.createTrip("Test Trip", userId)
         val tripId = trip.id
         val eventId1 = UUID.randomUUID()
         val eventId2 = UUID.randomUUID()
-        val startDateTime = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0)
+        val startDateTime = LocalDate.now().plusDays(1).atTime(10, 0)
         val endDateTime = startDateTime.plusHours(2)
 
         model.addEvent(
@@ -156,8 +169,7 @@ class ModelTest {
     }
 
     @Test
-    fun addEvent_shouldDetectAccommodationConflictsForSameNight() {
-        // val model = Model()
+    fun addEvent_shouldDetectAccommodationConflictsForSameNight() = runTest {
         val userId = UUID.randomUUID()
         val trip = model.createTrip("Test Trip", userId)
         val tripId = trip.id
@@ -201,8 +213,7 @@ class ModelTest {
     }
 
     @Test
-    fun deleteEvent_shouldSuccessfullyDeleteExistingEvent() {
-        // val model = Model()
+    fun deleteEvent_shouldSuccessfullyDeleteExistingEvent() = runTest {
         val userId = UUID.randomUUID()
         val trip = model.createTrip("Test Trip", userId)
         val tripId = trip.id
@@ -235,8 +246,7 @@ class ModelTest {
     }
 
     @Test
-    fun modifyEvent_shouldSuccessfullyModifyAccommodationEvent() {
-        // val model = Model()
+    fun modifyEvent_shouldSuccessfullyModifyAccommodationEvent() = runTest {
         val userId = UUID.randomUUID()
         val trip = model.createTrip("Test Trip", userId)
         val tripId = trip.id
@@ -287,8 +297,7 @@ class ModelTest {
 
     // INTEGRATION TESTS:
     @Test
-    fun addEvent_AISuggested() {
-        // val model = Model()
+    fun addEvent_AISuggested() = runTest {
         assumeTrue(model.isAiEnabled)
 
         val userId = UUID.randomUUID()
@@ -298,7 +307,7 @@ class ModelTest {
         val tripId = trip.id
         val date = LocalDate.now()
 
-        val startDateTime = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0)
+        val startDateTime = LocalDate.now().plusDays(1).atTime(10, 0)
         val endDateTime = startDateTime.plusHours(2)
         val flightEventId = UUID.randomUUID()
         model.addEvent(
