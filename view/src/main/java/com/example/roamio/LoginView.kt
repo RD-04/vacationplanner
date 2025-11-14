@@ -37,6 +37,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.example.domain.DBInterface
 import com.example.model.MockRepository
 import kotlinx.coroutines.launch
 
@@ -64,7 +65,7 @@ class LoginView(val model: Model): Screen {
 
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
-        val scope = rememberCoroutineScope() // Get a coroutine scope
+        val scope = rememberCoroutineScope()
 
         Column(
             modifier = modifier
@@ -174,7 +175,7 @@ fun GreetingPreview() {
     LaunchedEffect(Unit) {
         mockRepo.initialize()
     }
-    val model = Model(mockRepo)
+    val model = Model(DBInterface(mockRepo))
     val loginView = LoginView(model)
 
     RoamioTheme {

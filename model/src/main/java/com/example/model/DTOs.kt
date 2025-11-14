@@ -10,15 +10,21 @@ data class UserDTO(
     val email: String
 )
 
+data class TripUpdateDTO (
+    val trip: TripDTO,
+    val user_trips: List<UserTripDTO>
+)
+
 // Trip DTO
 @Serializable
 data class TripDTO(
     val trip_id: String,
+    val price: Double,
     val name: String,
     val start_date: String, // ISO date string
     val end_date: String, // ISO date string
-    val price_range: String,
-    val location: String
+    val origin: String,
+    val destination: String
 )
 
 // UserTrip junction DTO (composite primary key)

@@ -95,7 +95,7 @@ class AIAssistant (val client: LLMClient){
 
         val prompt = StringBuilder("Recommend exactly 1 Activity by creating ONLY 1 activity with the relevant parameters\n")
 
-        addTripPropertiesToPrompt(prompt, tripProperties)
+//        addTripPropertiesToPrompt(prompt, tripProperties)
         addDateToPrompt(prompt, date)
         addExistingEventsToPrompt(prompt, existingDayEvents)
 
@@ -113,13 +113,13 @@ class AIAssistant (val client: LLMClient){
         return convertActivity(suggestedActivity, date, tripId)
    }
 
-    private fun addTripPropertiesToPrompt(prompt: StringBuilder, tripProperties: TripProperties) {
-        prompt.appendLine("The recommendation needs to adhere to the following:")
-        prompt.appendLine("The price must be: " + tripProperties.priceRange.name)
-        prompt.appendLine("The location must be: " + tripProperties.location)
-        prompt.appendLine("The intensity of the Event must be: " + tripProperties.intensity.name)
-        prompt.appendLine()
-    }
+//    private fun addTripPropertiesToPrompt(prompt: StringBuilder, tripProperties: TripProperties) {
+//        prompt.appendLine("The recommendation needs to adhere to the following:")
+//        prompt.appendLine("The price must be: " + tripProperties.priceRange.name)
+//        prompt.appendLine("The location must be: " + tripProperties.location)
+//        prompt.appendLine("The intensity of the Event must be: " + tripProperties.intensity.name)
+//        prompt.appendLine()
+//    }
 
     private fun addDateToPrompt(prompt: StringBuilder, date: LocalDate) {
         prompt.appendLine("Date of the recommendation must be: $date")

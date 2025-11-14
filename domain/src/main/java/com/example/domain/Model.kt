@@ -8,7 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.collections.get
 
 class Model (
-    dbModel: Repository,
+    dbModel: DBInterface,
 ) : Publisher() {
     companion object {
         // When allowing for AI features, change the comment to use the real key
@@ -20,6 +20,8 @@ class Model (
     lateinit var user: User
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
+    // lightweight map of external users (id -> email) for demo/invite purposes
+    val externalUsers: MutableMap<UUID, String> = mutableMapOf()
 
     val dbModel = dbModel
 
@@ -48,7 +50,6 @@ class Model (
 
     private suspend fun getUserData() {
         this.user.trips = dbModel.getTripsByUserId(this.user.id)
-
     }
 
     suspend fun login(username: String, password: String): Boolean {
@@ -82,12 +83,17 @@ class Model (
         }
     }
 
-    fun listUserTrips(): List<Trip> {
+    fun listUserTrips(): MutableList<Trip> {
+        println("here: ${user.listTrips()}")
         return user.listTrips()
     }
 
     fun getTrip(id: UUID): Trip? {
         return trips[id]
+    }
+
+    fun getEvent(id: UUID): Event? {
+        return events[id]
     }
 
     fun logout() {
@@ -98,11 +104,11 @@ class Model (
         name: String = "Default Trip",
         primaryUserId: UUID = user.id,
         startDate: LocalDate = LocalDate.now(),
-        endDate : LocalDate = LocalDate.now(),
-        tripProperties: TripProperties = TripProperties()
-    ): Trip {
+        endDate : LocalDate = startDate.plusDays(2),
+        tripProperties: TripProperties = TripProperties()): Trip {
 
         val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
+//        trip.users.add(user.id)
         trips[trip.id] = trip
 
         dbModel.saveTrip(trip)
@@ -114,12 +120,53 @@ class Model (
 
     fun deleteTrip(tripId: UUID): Boolean {
         val trip = trips.remove(tripId) ?: return false
+        user.removeTrip(trip)
+        notifySubscribers()
         return trip.clearTrip()
     }
 
     fun updateTripName(tripId: UUID, newName: String): String {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         return trip.updateTripName(newName)
+    }
+
+    fun addUser(email: String): UUID {
+        val id = UUID.randomUUID()
+        externalUsers[id] = email
+        notifySubscribers()
+        return id
+    }
+
+    fun getUserEmail(userId: UUID): String? {
+        return externalUsers[userId]
+    }
+
+    fun addUserToTrip(tripId: UUID, userId: UUID): Boolean {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val added = trip.addUserToTrip(userId)
+        if (added) notifySubscribers()
+        return added
+    }
+
+    fun removeUserFromTrip(tripId: UUID, userId: UUID): Boolean {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val removed = trip.removeUserFromTrip(userId)
+        if (removed) notifySubscribers()
+        return removed
+    }
+
+    fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val result = trip.updateDates(newStart, newEnd)
+        notifySubscribers()
+        return result
+    }
+
+    fun updateTripProperties(tripId: UUID, origin: String, destination: String) {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        trip.tripProperties.destination = destination
+        trip.tripProperties.origin = origin
+        notifySubscribers()
     }
 
     fun getDayEvents(trip: Trip, date: LocalDate) : List<Event> {
@@ -505,6 +552,7 @@ class Model (
         if (removedEvent == null) {
             throw IllegalArgumentException("Failed to remove event from events map")
         }
+        notifySubscribers()
     }
     
  

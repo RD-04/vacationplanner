@@ -42,6 +42,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.example.domain.DBInterface
 import com.example.domain.User
 import com.example.domain.Model
 import com.example.roamio.ui.theme.RoamioTheme
@@ -50,7 +51,11 @@ import com.example.model.DBRepository
 class MainActivity : ComponentActivity() {
     // TODO: Determine if this is the right place to dependency inject
 
-    val dbModel = DBRepository("filler", "filler")
+//    val dbModel = DBRepository("filler", "filler")
+    val repo = DBRepository("https://jboktwcwyuclwmykxfhq.supabase.co",
+        "sb_secret_9pOBAEfOYvZUn6pL9ghkHw_IZ7dz_g5")
+
+    val dbModel = DBInterface(repo)
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
