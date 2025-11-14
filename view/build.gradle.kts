@@ -62,6 +62,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-text-google-fonts:1.9.4")
     implementation(project(":domain"))
     implementation(project(":model"))
+    implementation(libs.androidx.ui)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
