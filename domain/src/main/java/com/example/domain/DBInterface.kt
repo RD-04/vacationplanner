@@ -4,9 +4,9 @@ import java.util.UUID
 
 class DBInterface(private val repository: Repository) {
 
-    suspend fun signUpUser(email: String, password: String): User? {
-        val user = User(UUID.randomUUID(), email, password)
-        return repository.signUpUser(email, password)
+    suspend fun signUpUser(username: String, email: String, password: String): User? {
+        val user = User(username, email)
+        return repository.signUpUser(username, email, password)
     }
 
     suspend fun signInUser(email: String, password: String): User? {
@@ -16,6 +16,14 @@ class DBInterface(private val repository: Repository) {
 
     suspend fun getUserByEmail(email: String): User? {
         return repository.getUserByEmail(email)
+    }
+
+    suspend fun getAllTrips() : MutableList<Trip>{
+        return repository.getAllTrips()
+    }
+
+    suspend fun getAllEvents() : MutableList<Event> {
+        return repository.getAllEvents()
     }
 
     // User operations
@@ -54,6 +62,14 @@ class DBInterface(private val repository: Repository) {
 
     suspend fun deleteTrip(tripId: UUID): Boolean {
         return repository.deleteTrip(tripId)
+    }
+
+    suspend fun addUserToTrip(tripId: UUID, userEmail: String): Boolean {
+        return repository.addUserToTrip(tripId, userEmail)
+    }
+
+    suspend fun removeUserFromTrip(tripId: UUID, userID: UUID): Boolean {
+        return repository.removeUserToTrip(tripId, userID)
     }
 
     // Event operations

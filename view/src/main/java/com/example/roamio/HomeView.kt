@@ -84,7 +84,9 @@ class HomeView (val model: Model) : Screen {
         }
 
         RoamioTheme {
-            Column(modifier = Modifier.padding(horizontal = 16.dp).statusBarsPadding()) {
+            Column(modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .statusBarsPadding()) {
                 Spacer(modifier = Modifier.height(24.dp))
                 Text("Welcome " + viewModel.name, style = TextStyle(
                     fontSize = 24.sp,
@@ -215,7 +217,9 @@ fun TripCard(
                 Image(
                     painter = painterResource(id = imageResId),
                     contentDescription = "Image for trip from ${trip.tripProperties.origin} to ${trip.tripProperties.destination}",
-                    modifier = Modifier.height(150.dp).fillMaxWidth(),
+                    modifier = Modifier
+                        .height(150.dp)
+                        .fillMaxWidth(),
                     contentScale = ContentScale.Crop
                 )
 

@@ -106,11 +106,12 @@ class DBInterfaceTest {
     @Test
     fun testGetUserByEmail() = runTest {
         dbInterface.initialize()
+        val name = "Test User"
         val email = "test@example.com"
         val password = "password123"
         
         // Setup: sign up through DBInterface
-        val signedUpUser = dbInterface.signUpUser(email, password)
+        val signedUpUser = dbInterface.signUpUser(name, email, password)
         assertNotNull(signedUpUser)
         
         // Test: get user by email through DBInterface
@@ -122,11 +123,12 @@ class DBInterfaceTest {
     @Test
     fun testSignUpUser() = runTest {
         dbInterface.initialize()
+        val name = "New User"
         val email = "newuser@example.com"
         val password = "password123"
         
         // Test: sign up through DBInterface
-        val user = dbInterface.signUpUser(email, password)
+        val user = dbInterface.signUpUser(name, email, password)
         assertNotNull(user)
         
         // Verify: can retrieve through DBInterface
@@ -137,11 +139,12 @@ class DBInterfaceTest {
     @Test
     fun testSignInUser() = runTest {
         dbInterface.initialize()
+        val name = "Test User"
         val email = "test@example.com"
         val password = "password123"
         
         // Setup: sign up through DBInterface
-        dbInterface.signUpUser(email, password)
+        dbInterface.signUpUser(name, email, password)
         
         // Test: sign in through DBInterface
         val user = dbInterface.signInUser(email, password)

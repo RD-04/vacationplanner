@@ -12,7 +12,6 @@ import java.util.UUID
  */
 class MockRepository : Repository {
 
-
     private val users: MutableMap<UUID, User> = mutableMapOf()
     private val trips: MutableMap<UUID, Trip> = mutableMapOf()
     private val events: MutableMap<UUID, Event> = mutableMapOf()
@@ -34,7 +33,7 @@ class MockRepository : Repository {
         return users[userId]
     }
 
-    override suspend fun signUpUser(email: String, password: String): User? {
+    override suspend fun signUpUser(username: String, email: String, password: String): User? {
         requireInitialized()
         // Check if user already exists
         if (usersByEmail.containsKey(email)) {
@@ -42,8 +41,8 @@ class MockRepository : Repository {
         }
         
         // Create new user (email is passed as username to User constructor)
-        val userId = UUID.randomUUID()
-        val user = User(userId, email, email) // Using email as both username and email
+        val user = User(email, email) // Using email as both username and email
+        val userId = user.id
         user.name = "User ${email.split("@")[0]}" // Dummy name from email
         users[userId] = user
         usersByEmail[email] = userId
@@ -65,6 +64,14 @@ class MockRepository : Repository {
         val user = users[userId] ?: return null
         user.loggedIn = true
         return user
+    }
+
+    override suspend fun getAllTrips() : MutableList<Trip>{
+        TODO("Not done yet")
+    }
+
+    override suspend fun getAllEvents() : MutableList<Event> {
+        TODO("Not done yet")
     }
     
     override suspend fun close() {
@@ -202,6 +209,30 @@ class MockRepository : Repository {
         tripEvents.remove(tripId)
         
         return true
+    }
+
+    override suspend fun addUserToTrip(tripId: UUID, userEmail: String): Boolean {
+        // TODO: Does this work? No tests for it if so
+
+        return if (userTrips[tripId] != null) {
+            userTrips[tripId]!!.add(UUID.randomUUID())
+            true
+        } else {
+            false
+        }
+
+    }
+
+    override suspend fun removeUserToTrip(tripId: UUID, userId: UUID): Boolean {
+        // TODO: Does this work? No tests for it if so
+
+        return if (userTrips[tripId] != null) {
+            userTrips[tripId]!!.remove(UUID.randomUUID())
+            true
+        } else {
+            false
+        }
+
     }
     
     // Event operations

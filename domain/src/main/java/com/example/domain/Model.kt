@@ -49,6 +49,20 @@ class Model (
         this.user.trips = dbModel.getTripsByUserId(this.user.id)
     }
 
+    suspend fun initialize() {
+        val tripList = dbModel.getAllTrips()
+
+        tripList.forEach { trip ->
+            trips[trip.id] = trip
+        }
+
+//        val eventList = dbModel.getAllEvents()
+//
+//        eventList.forEach { event ->
+//            events[event.id] = event
+//        }
+    }
+
     suspend fun login(username: String, password: String): Boolean {
 //        user = User(username, password)
 //
@@ -66,9 +80,9 @@ class Model (
 
     }
 
-    suspend fun signUp(username: String, password: String): Boolean {
+    suspend fun signUp(username: String, email: String, password: String): Boolean {
         return try {
-            val user = dbModel.signUpUser(username, password)!!
+            val user = dbModel.signUpUser(username, email, password)!!
             this.user = user
             getUserData()
 
@@ -115,11 +129,23 @@ class Model (
         return trip
     }
 
-    fun deleteTrip(tripId: UUID): Boolean {
-        val trip = trips.remove(tripId) ?: return false
-        user.removeTrip(trip)
-        notifySubscribers()
-        return trip.clearTrip()
+    suspend fun deleteTrip(tripId: UUID): Boolean {
+        // TODO: do we need this>
+//        val trip = trips.remove(tripId) ?: return false
+
+        val trip = dbModel.getTripById(tripId)
+        if (trip != null) {
+
+            println("yipes: ${trip.id}")
+            user.removeTrip(trip)
+
+            dbModel.deleteTrip(trip.id)
+
+            notifySubscribers()
+            return trip.clearTrip()
+        }
+
+        return false
     }
 
     fun updateTripName(tripId: UUID, newName: String): String {
@@ -127,29 +153,42 @@ class Model (
         return trip.updateTripName(newName)
     }
 
-    fun addUser(email: String): UUID {
-        val id = UUID.randomUUID()
-        externalUsers[id] = email
+    // TODO: Is it still used?
+    suspend fun addUser(email: String): UUID {
+        val user = dbModel.getUserByEmail(email)!!
+        externalUsers[user.id] = email
         notifySubscribers()
-        return id
+        return user.id
     }
 
     fun getUserEmail(userId: UUID): String? {
         return externalUsers[userId]
     }
 
-    fun addUserToTrip(tripId: UUID, userId: UUID): Boolean {
-        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
-        val added = trip.addUserToTrip(userId)
-        if (added) notifySubscribers()
-        return added
+    suspend fun addUserToTrip(tripId: UUID, email: String): Boolean {
+        // TODO: Do we need this? Why does this exist?
+
+//        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+//        val user = dbModel.getUserByEmail(email)!!
+//        trip.addUserToTrip(user.id)
+
+        if (dbModel.addUserToTrip(tripId, email)) {
+            notifySubscribers()
+            return true
+        }
+
+        return false
     }
 
-    fun removeUserFromTrip(tripId: UUID, userId: UUID): Boolean {
-        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
-        val removed = trip.removeUserFromTrip(userId)
-        if (removed) notifySubscribers()
-        return removed
+    suspend fun removeUserFromTrip(tripId: UUID, userId: UUID): Boolean {
+//        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+//        val removed = trip.removeUserFromTrip(userId)
+
+        if (dbModel.removeUserFromTrip(tripId, userId)) {
+            notifySubscribers()
+            return true
+        }
+        return false
     }
 
     fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
@@ -241,6 +280,9 @@ class Model (
     ) {
         // Validate trip ID exists
         val trip = trips[tripId]
+
+//        val trip = dbModel.getTripById(tripId)
+
         if (trip == null) {
             throw IllegalArgumentException("Trip with ID $tripId does not exist")
         }
@@ -280,6 +322,8 @@ class Model (
         
         // Add event to trip
         trip.addEventToTrip(eventId, date)
+
+//        dbModel.saveEvent(event, trip.id)
 
         notifySubscribers()
     }

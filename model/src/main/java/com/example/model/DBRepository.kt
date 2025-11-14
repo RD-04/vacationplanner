@@ -65,6 +65,35 @@ class DBRepository(
         isInitialized = false
     }
 
+    override suspend fun getAllTrips() : MutableList<Trip>{
+        requireInitialized()
+
+        val tripList = supabase.from("trip").select().decodeList<TripDTO>()
+        val trips = tripList.map { tripDTO ->
+            val eventList = supabase.from("event").select(){
+                filter {
+                    isIn("trip_id", listOf(tripDTO.trip_id))
+                }
+
+            }.decodeList<EventDTO>()
+
+            val userTripList = supabase.from("user_trip").select(){
+                filter {
+                    isIn("trip_id", listOf(tripDTO.trip_id))
+                }
+
+            }.decodeList<UserTripDTO>()
+
+            mapTripDTOToDomain(tripDTO, userTripList, eventList)
+        }
+
+        return trips as MutableList<Trip>
+    }
+
+    override suspend fun getAllEvents() : MutableList<Event> {
+        TODO("Not done yet")
+    }
+
     // ==================== USER OPERATIONS ====================
 
     override suspend fun getUserByEmail(email: String): User? {
@@ -86,7 +115,7 @@ class DBRepository(
         }
     }
 
-    override suspend fun signUpUser(email: String, password: String): User? {
+    override suspend fun signUpUser(username: String, email: String, password: String): User? {
         requireInitialized()
         return try {
             val userInfo = supabase.auth.signUpWith(Email) {
@@ -94,7 +123,9 @@ class DBRepository(
                 this.password = password
             }
 
-            val user = getUserByEmail(email)!!
+            var user = User(username, email)
+            saveUser(user)
+
             user.loggedIn = true
             user
         } catch (e: Exception) {
@@ -113,7 +144,6 @@ class DBRepository(
             }
 
             val user = getUserByEmail(email)!!
-            println("returning user: ${user.id}")
             user.loggedIn = true
             user
         } catch (e: Exception) {
@@ -143,6 +173,7 @@ class DBRepository(
 
     override suspend fun saveUser(user: User): Boolean {
         requireInitialized()
+        println("saving user: ${user.email}")
         return try {
             val dto = mapUserDomainToDTO(user)
             supabase.from("user")
@@ -331,12 +362,13 @@ class DBRepository(
 
     override suspend fun deleteTrip(tripId: UUID): Boolean {
         requireInitialized()
+        println("reached here $tripId")
         return try {
             // Delete events for this trip (cascade should handle this, but being explicit)
             supabase.from("event")
                 .delete {
                     filter {
-                        eq("trip_id", tripId.toString())
+                        isIn("trip_id", listOf(tripId.toString()))
                     }
                 }
 
@@ -344,7 +376,7 @@ class DBRepository(
             supabase.from("user_trip")
                 .delete {
                     filter {
-                        eq("trip_id", tripId.toString())
+                        isIn("trip_id", listOf(tripId.toString()))
                     }
                 }
 
@@ -352,7 +384,7 @@ class DBRepository(
             supabase.from("trip")
                 .delete {
                     filter {
-                        eq("trip_id", tripId.toString())
+                        isIn("trip_id", listOf(tripId.toString()))
                     }
                 }
 
@@ -362,6 +394,53 @@ class DBRepository(
             false
         }
     }
+
+    override suspend fun addUserToTrip(tripId: UUID, userEmail: String): Boolean {
+        requireInitialized()
+        return try {
+            // Get user id from email
+            val user = getUserByEmail(userEmail)!!
+
+            val dto = UserTripDTO(
+                user_id = user.id.toString(),
+                trip_id = tripId.toString(),
+                role = "member"
+            )
+
+            supabase.from("user_trip")
+                .insert(dto)
+
+            true
+        } catch (e: Exception) {
+            println("Here???")
+            e.printStackTrace()
+            false
+        }
+    }
+
+    override suspend fun removeUserToTrip(tripId: UUID, userId: UUID): Boolean {
+        requireInitialized()
+        return try {
+            // Get user id from email
+
+            supabase.from("user_trip")
+                .delete {
+                    filter {
+                        and {
+                            isIn("trip_id", listOf(tripId.toString()))
+                            isIn("user_id", listOf(userId.toString()))
+                        }
+                    }
+                }
+
+            true
+        } catch (e: Exception) {
+            println("remove user failed")
+            e.printStackTrace()
+            false
+        }
+    }
+
 
     // ==================== EVENT OPERATIONS ====================
 
@@ -687,8 +766,7 @@ class DBRepository(
         // Note: User class doesn't expose email as a property
         // We'll need to store email separately or refactor User class
         // For now, we'll use a placeholder - this should be fixed by refactoring User
-        // TODO: Add email property to User class
-        val email = "user_${user.id}@example.com" // Placeholder - should be actual email
+        val email = user.email // Placeholder - should be actual email
 
         return UserDTO(
             user_id = user.id.toString(),

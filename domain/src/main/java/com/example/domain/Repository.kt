@@ -4,11 +4,15 @@ import java.util.UUID
 
 interface Repository {
     // User operations
-    suspend fun signUpUser(email: String, password: String): User?
+    suspend fun signUpUser(username: String, email: String, password: String): User?
 
     suspend fun signInUser(email: String, password: String): User?
 
     suspend fun getUserByEmail(email: String): User?
+
+    suspend fun getAllTrips() : MutableList<Trip>
+
+    suspend fun getAllEvents() : MutableList<Event>
 
     suspend fun getUserById(userId: UUID): User?
     suspend fun saveUser(user: User): Boolean
@@ -21,7 +25,8 @@ interface Repository {
     suspend fun saveTrip(trip: Trip): Boolean
     suspend fun updateTrip(trip: Trip): Boolean
     suspend fun deleteTrip(tripId: UUID): Boolean
-
+    suspend fun addUserToTrip(tripId: UUID, userEmail: String): Boolean
+    suspend fun removeUserToTrip(tripId: UUID, userId: UUID): Boolean
     // Event operations
     suspend fun getEventById(eventId: UUID): Event?
     suspend fun getEventsByTripId(tripId: UUID): List<Event>

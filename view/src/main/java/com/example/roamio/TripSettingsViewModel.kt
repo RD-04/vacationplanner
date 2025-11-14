@@ -50,7 +50,7 @@ import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 import java.util.UUID
 
-class TripSettingsViewModel (val model: Model, trip: Trip) : Subscriber() {
+class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
     val tripId: UUID = trip.id
     var name by mutableStateOf(trip.name)
     var members = mutableStateListOf<UUID>().apply {

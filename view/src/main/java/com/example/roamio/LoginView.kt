@@ -80,7 +80,7 @@ class LoginView(val model: Model): Screen {
                 modifier = Modifier.padding(bottom = 64.dp)
             )
 
-            LoginField(value = viewModel.username, onValueChange = { viewModel.username = it }, placeholder = "Username")
+            LoginField(value = viewModel.username, onValueChange = { viewModel.username = it }, placeholder = "Email")
             Spacer(modifier = Modifier.height(16.dp))
             LoginField(value = viewModel.password, onValueChange = { viewModel.password = it }, placeholder = "Password", isPassword = true)
             Spacer(modifier = Modifier.height(32.dp))
@@ -88,6 +88,7 @@ class LoginView(val model: Model): Screen {
                 // Launch a coroutine to call the suspend function
                 scope.launch {
                     if (viewModel.login()) {
+                        model.initialize()
                         navigator.push(HomeView(model))
                     } else {
                         Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
@@ -96,14 +97,7 @@ class LoginView(val model: Model): Screen {
             })
             Spacer(modifier = Modifier.height(16.dp))
             SignUpButton(onClick = {
-                // Launch a coroutine to call the suspend function
-                scope.launch {
-                    if (viewModel.signUp()) {
-                        navigator.push(HomeView(model))
-                    } else {
-                        Toast.makeText(context, "Sign Up Failed", Toast.LENGTH_SHORT).show()
-                    }
-                }
+                navigator.push(SignUpView(model))
             })
         }
     }

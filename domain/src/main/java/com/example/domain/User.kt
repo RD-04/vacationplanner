@@ -3,18 +3,21 @@ package com.example.domain
 import java.util.UUID
 
 // TODO: should populate proper fields from db
-class User(user_id: UUID, username: String, email: String) {
+class User(username: String, email: String) {
     var trips: MutableList<Trip> = mutableListOf()
-    lateinit var id: UUID
+    var id: UUID = UUID.randomUUID()
     var name = "Default User"
     var email: String = "Default Email"
 
     var loggedIn: Boolean = true
 
     init {
-        id = user_id
         name = username
         this.email = email
+    }
+
+    constructor(user_id: UUID, username: String, email: String): this(username, email) {
+        this.id = user_id
     }
 
     private fun verifyStatus() {
@@ -43,7 +46,7 @@ class User(user_id: UUID, username: String, email: String) {
     }
 
     fun removeTrip(trip: Trip) {
-        trips.remove(trip)
+        trips.removeAll { it.id == trip.id }
     }
 
     fun listTrips() : MutableList<Trip> {

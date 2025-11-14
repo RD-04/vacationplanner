@@ -49,10 +49,6 @@ class LoginViewModel(val model: Model) : Subscriber() {
         return model.login(username, password)
     }
 
-    suspend fun signUp(): Boolean {
-        return model.signUp(username, password)
-    }
-
     override fun update(){
         // doesn't need to do anything
     }

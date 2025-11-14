@@ -61,8 +61,14 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import com.example.domain.User
 import com.example.model.TripDTO
 import com.example.model.TripUpdateDTO
+import kotlinx.coroutines.launch
+import kotlin.collections.List
 
 
 class TripSettingsView(private val model: Model, private val trip: Trip) : Screen {
@@ -87,6 +93,8 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     @Composable
     fun SettingsPage() {
         var tripTitle by remember { mutableStateOf(viewModel.name) }
+        var members by remember { mutableStateOf<List<UUID>>(emptyList()) }
+
         val navigator = LocalNavigator.currentOrThrow
         // DatePicker works with epoch millis representing the selected date at UTC midnight.
         val startMillisInit = trip.startDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -94,6 +102,10 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
 
         val startState = rememberDatePickerState(initialSelectedDateMillis = startMillisInit)
         val endState = rememberDatePickerState(initialSelectedDateMillis = endMillisInit)
+
+        LaunchedEffect(key1 = Unit) {
+            members = viewModel.members.toList()
+        }
 
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
             Title(
@@ -118,7 +130,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 singleLine = true
             )
             Spacer(modifier = Modifier.height(32.dp))
-            Members(viewModel.members)
+            Members(members,
+                onMembersChanged = { members = viewModel.members.toList() }
+            )
             Spacer(modifier = Modifier.height(32.dp))
             TripDates(startState = startState, endState = endState)
             Spacer(modifier = Modifier.height(32.dp))
@@ -192,7 +206,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     }
 
     @Composable
-    fun Members(users: List<UUID>) {
+    fun Members(users: List<UUID>, onMembersChanged: () -> Unit) {
+        val scope = rememberCoroutineScope()
+
         Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -212,12 +228,16 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                         onDismissRequest = { showAdd = false },
                         confirmButton = {
                             TextButton(onClick = {
+                                val emailCopy = email
+                                showAdd = false
+
                                 if (email.isNotBlank()) {
-                                    val newId = model.addUser(email)
-                                    model.addUserToTrip(trip.id, newId)
+                                    scope.launch {
+                                        model.addUserToTrip(trip.id, emailCopy)
+                                        onMembersChanged()
+                                    }
                                 }
                                 email = ""
-                                showAdd = false
                             }) { Text("Add") }
                         },
                         dismissButton = {
@@ -265,13 +285,19 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
+            val scope = rememberCoroutineScope()
+
             if (showRemoveId != null) {
                 AlertDialog(
                     onDismissRequest = { showRemoveId = null },
                     confirmButton = {
                         TextButton(onClick = {
-                            model.removeUserFromTrip(trip.id, showRemoveId!!)
-                            showRemoveId = null
+                            scope.launch {
+                                model.removeUserFromTrip(trip.id, showRemoveId!!)
+                                showRemoveId = null
+                                viewModel.trip.users.remove(showRemoveId)
+                                onMembersChanged()
+                            }
                         }) { Text("Remove") }
                     },
                     dismissButton = {
