@@ -29,11 +29,9 @@ class Model (
     val aiAssistant: AIAssistant?
 
     init {
-//        isAiEnabled = runBlocking {
-//            AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
-//        }
-
-        isAiEnabled = false
+        isAiEnabled = runBlocking {
+            AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
+        }
 
         aiAssistant = if (isAiEnabled) {
             AIAssistant(OpenAILLMClient(OPENAPI_KEY))
