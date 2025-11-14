@@ -18,7 +18,8 @@ class MockRepository : Repository {
     private val events: MutableMap<UUID, Event> = mutableMapOf()
     private val userTrips: MutableMap<UUID, MutableList<UUID>> = mutableMapOf()
     private val tripEvents: MutableMap<UUID, MutableList<UUID>> = mutableMapOf()
-    private val usersByUsername: MutableMap<String, UUID> = mutableMapOf()
+    private val usersByEmail: MutableMap<String, UUID> = mutableMapOf()
+    private val userPasswords: MutableMap<UUID, String> = mutableMapOf()
     
     private var isInitialized = false
     
@@ -28,15 +29,42 @@ class MockRepository : Repository {
     }
 
     override suspend fun getUserByEmail(email: String): User? {
-        TODO("Not yet implemented")
+        requireInitialized()
+        val userId = usersByEmail[email] ?: return null
+        return users[userId]
     }
 
     override suspend fun signUpUser(email: String, password: String): User? {
-        TODO("Not yet implemented")
+        requireInitialized()
+        // Check if user already exists
+        if (usersByEmail.containsKey(email)) {
+            return null
+        }
+        
+        // Create new user (email is passed as username to User constructor)
+        val userId = UUID.randomUUID()
+        val user = User(userId, email, email) // Using email as both username and email
+        user.name = "User ${email.split("@")[0]}" // Dummy name from email
+        users[userId] = user
+        usersByEmail[email] = userId
+        userPasswords[userId] = password
+        user.loggedIn = true
+        
+        return user
     }
 
     override suspend fun signInUser(email: String, password: String): User? {
-        TODO("Not yet implemented")
+        requireInitialized()
+        val userId = usersByEmail[email] ?: return null
+        
+        // Check password
+        if (userPasswords[userId] != password) {
+            return null
+        }
+        
+        val user = users[userId] ?: return null
+        user.loggedIn = true
+        return user
     }
     
     override suspend fun close() {
@@ -45,7 +73,8 @@ class MockRepository : Repository {
         events.clear()
         userTrips.clear()
         tripEvents.clear()
-        usersByUsername.clear()
+        usersByEmail.clear()
+        userPasswords.clear()
         isInitialized = false
     }
     
@@ -58,8 +87,10 @@ class MockRepository : Repository {
     override suspend fun saveUser(user: User): Boolean {
         requireInitialized()
         users[user.id] = user
-        // Note: In a real implementation, we'd need to extract username from User
-        // For now, this is a placeholder - you may need to adjust based on User class structure
+        // Track user by email if email is available
+        if (user.email.isNotBlank() && user.email != "Default Email") {
+            usersByEmail[user.email] = user.id
+        }
         return true
     }
     
@@ -76,8 +107,9 @@ class MockRepository : Repository {
         requireInitialized()
         val user = users.remove(userId) ?: return false
         
-        // Remove user from username mapping
-        usersByUsername.entries.removeIf { it.value == userId }
+        // Remove user from email mapping
+        usersByEmail.entries.removeIf { it.value == userId }
+        userPasswords.remove(userId)
         
         // Remove user's trips
         userTrips.remove(userId)?.forEach { tripId ->
@@ -187,7 +219,13 @@ class MockRepository : Repository {
     override suspend fun saveEvent(event: Event, tripId: UUID): Boolean {
         requireInitialized()
         events[event.id] = event
-        // Note: Event-trip association is now via event.trip_id in the schema
+        // Associate event with trip
+        if (!tripEvents.containsKey(tripId)) {
+            tripEvents[tripId] = mutableListOf()
+        }
+        if (!tripEvents[tripId]!!.contains(event.id)) {
+            tripEvents[tripId]?.add(event.id)
+        }
         return true
     }
     
@@ -250,7 +288,8 @@ class MockRepository : Repository {
         events.clear()
         userTrips.clear()
         tripEvents.clear()
-        usersByUsername.clear()
+        usersByEmail.clear()
+        userPasswords.clear()
     }
 }
 
