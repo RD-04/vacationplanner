@@ -84,7 +84,7 @@ class AIAssistantTest {
     fun testActivityRecommendWithPotentialConflicts() {
         val aiAssistant = AIAssistant(OpenAILLMClient(apiKey = GOOD_OPENAPI_KEY))
 
-        val tripProperties = TripProperties(location = "Tokyo, Japan")
+        val tripProperties = TripProperties(destination = "Tokyo, Japan")
         val date = LocalDate.now()
 
 

@@ -18,13 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,37 +31,41 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.domain.User // todo: this should be removed; all access to data should be via model abstraction
 import com.example.domain.Model
 import com.example.roamio.ui.theme.RoamioTheme
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.example.domain.DBInterface
+import com.example.model.MockRepository
+import kotlinx.coroutines.launch
 
 class LoginView(val model: Model): Screen {
-    val viewModel = LoginViewModel(model)
-
-    init {
-        model.attach(viewModel)
-    }
+    // It's better to create the ViewModel inside the Composable
+    // so it can be recreated with the right context if needed.
 
     @Composable
     override fun Content() {
+        // The ViewModel is created once and remembered across recompositions.
+        val viewModel = remember { LoginViewModel(model) }
+
         RoamioTheme {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = Color.White
             ) { innerPadding ->
-                LoginScreen(modifier = Modifier.padding(innerPadding))
+                LoginScreen(viewModel = viewModel, modifier = Modifier.padding(innerPadding))
             }
         }
     }
 
     @Composable
-    fun LoginScreen(modifier: Modifier = Modifier) {
+    fun LoginScreen(viewModel: LoginViewModel, modifier: Modifier = Modifier) {
 
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
 
         Column(
             modifier = modifier
@@ -80,16 +80,24 @@ class LoginView(val model: Model): Screen {
                 modifier = Modifier.padding(bottom = 64.dp)
             )
 
-            LoginField(value = viewModel.username, onValueChange = { viewModel.username = it }, placeholder = "Username")
+            LoginField(value = viewModel.username, onValueChange = { viewModel.username = it }, placeholder = "Email")
             Spacer(modifier = Modifier.height(16.dp))
             LoginField(value = viewModel.password, onValueChange = { viewModel.password = it }, placeholder = "Password", isPassword = true)
             Spacer(modifier = Modifier.height(32.dp))
             LoginButton(onClick = {
-                if (viewModel.login()) {
-                    navigator.push(HomeView(model))
-                } else {
-                    Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
+                // Launch a coroutine to call the suspend function
+                scope.launch {
+                    if (viewModel.login()) {
+                        model.initialize()
+                        navigator.push(HomeView(model))
+                    } else {
+                        Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
+                    }
                 }
+            })
+            Spacer(modifier = Modifier.height(16.dp))
+            SignUpButton(onClick = {
+                navigator.push(SignUpView(model))
             })
         }
     }
@@ -133,13 +141,39 @@ class LoginView(val model: Model): Screen {
             Text(text = "Login", fontSize = 18.sp)
         }
     }
+
+    @Composable
+    fun SignUpButton(onClick: () -> Unit) {
+        Button(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            shape = RoundedCornerShape(8.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Black,
+                contentColor = Color.White
+            )
+        ) {
+            Text(text = "Sign Up", fontSize = 18.sp)
+        }
+    }
 }
 
 @Preview(showBackground = true)
 @Composable
 fun GreetingPreview() {
-    val login = LoginView(Model());
+    // Use MockRepository for the preview so it doesn't need a real database
+    val mockRepo = MockRepository()
+    // We need to initialize the mock repo for the model to work
+    LaunchedEffect(Unit) {
+        mockRepo.initialize()
+    }
+    val model = Model(DBInterface(mockRepo))
+    val loginView = LoginView(model)
+
     RoamioTheme {
-        login.LoginScreen()
+        // You need a Navigator to preview a Screen
+        Navigator(loginView)
     }
 }

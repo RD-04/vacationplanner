@@ -70,10 +70,38 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
 
     fun displayBackDay() {
         val tmp = displayDate.minusDays(1)
-        if (trip.startDate.equals(tmp) || trip.startDate.isEqual(tmp)) {
+        if (!tmp.isBefore(trip.startDate)) {
             displayDate = tmp
             dayEvents = model.getDayEvents(trip, displayDate)
         }
+    }
+
+    fun addEvent(
+        type: String,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean = false,
+        additionalParams: Map<String, Any>
+    ) {
+        model.addEvent(
+            eventId = UUID.randomUUID(),
+            tripId = trip.id,
+            type = type,
+            eventSource = "confirmed",
+            name = name,
+            description = description,
+            location = location,
+            cost = cost,
+            isBooked = isBooked,
+            date = displayDate,
+            additionalParams = additionalParams
+        )
+    }
+
+    fun deleteEvent(eventId: UUID) {
+        model.deleteEvent(trip.id, eventId, displayDate)
     }
 
     override fun update() {
@@ -82,6 +110,3 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
         // todo: deal with edge case where display date is no longer valid after update
     }
 }
-
-
-

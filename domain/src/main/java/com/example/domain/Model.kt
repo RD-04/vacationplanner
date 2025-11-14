@@ -7,8 +7,9 @@ import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlin.collections.get
 
-
-class Model : Publisher() {
+class Model (
+    dbModel: DBInterface,
+) : Publisher() {
     companion object {
         // When allowing for AI features, change the comment to use the real key
         //const val OPENAPI_KEY: String = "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"
@@ -16,9 +17,13 @@ class Model : Publisher() {
         const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
     }
 
-    var user: User = User()
+    lateinit var user: User
     val events: MutableMap<UUID, Event> = mutableMapOf()
     val trips: MutableMap<UUID, Trip> = mutableMapOf()
+    // lightweight map of external users (id -> email) for demo/invite purposes
+    val externalUsers: MutableMap<UUID, String> = mutableMapOf()
+
+    val dbModel = dbModel
 
     val isAiEnabled: Boolean
     val aiAssistant: AIAssistant?
@@ -40,13 +45,57 @@ class Model : Publisher() {
         notifySubscribers()
     }
 
-    fun login(username: String, password: String): Boolean {
-        user = User(username, password)
-
-        return user.loggedIn
+    private suspend fun getUserData() {
+        this.user.trips = dbModel.getTripsByUserId(this.user.id)
     }
 
-    fun listUserTrips(): List<Trip> {
+    suspend fun initialize() {
+        val tripList = dbModel.getAllTrips()
+
+        tripList.forEach { trip ->
+            trips[trip.id] = trip
+        }
+
+//        val eventList = dbModel.getAllEvents()
+//
+//        eventList.forEach { event ->
+//            events[event.id] = event
+//        }
+    }
+
+    suspend fun login(username: String, password: String): Boolean {
+//        user = User(username, password)
+//
+//        return user.loggedIn
+
+        return try {
+            val user = dbModel.signInUser(username, password)!!
+            this.user = user
+            getUserData()
+
+            user.loggedIn
+        } catch (e: Exception) {
+            false
+        }
+
+    }
+
+    suspend fun signUp(username: String, email: String, password: String): Boolean {
+        return try {
+            val user = dbModel.signUpUser(username, email, password)!!
+            this.user = user
+            getUserData()
+
+            return user.loggedIn
+        } catch (e: Exception) {
+            println("signUp Failed")
+            println(e)
+            false
+        }
+    }
+
+    fun listUserTrips(): MutableList<Trip> {
+        println("here: ${user.listTrips()}")
         return user.listTrips()
     }
 
@@ -54,31 +103,106 @@ class Model : Publisher() {
         return trips[id]
     }
 
+    fun getEvent(id: UUID): Event? {
+        return events[id]
+    }
+
     fun logout() {
         user.logout()
     }
 
-    fun createTrip(
+    suspend fun createTrip(
         name: String = "Default Trip",
         primaryUserId: UUID = user.id,
         startDate: LocalDate = LocalDate.now(),
-        endDate : LocalDate = LocalDate.now(),
+        endDate : LocalDate = startDate.plusDays(2),
         tripProperties: TripProperties = TripProperties()): Trip {
+
         val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
+//        trip.users.add(user.id)
         trips[trip.id] = trip
+
+        dbModel.saveTrip(trip)
+
         user.addTrip(trip)
         notifySubscribers()
         return trip
     }
 
-    fun deleteTrip(tripId: UUID): Boolean {
-        val trip = trips.remove(tripId) ?: return false
-        return trip.clearTrip()
+    suspend fun deleteTrip(tripId: UUID): Boolean {
+        // TODO: do we need this>
+//        val trip = trips.remove(tripId) ?: return false
+
+        val trip = dbModel.getTripById(tripId)
+        if (trip != null) {
+
+            println("yipes: ${trip.id}")
+            user.removeTrip(trip)
+
+            dbModel.deleteTrip(trip.id)
+
+            notifySubscribers()
+            return trip.clearTrip()
+        }
+
+        return false
     }
 
     fun updateTripName(tripId: UUID, newName: String): String {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         return trip.updateTripName(newName)
+    }
+
+    // TODO: Is it still used?
+    suspend fun addUser(email: String): UUID {
+        val user = dbModel.getUserByEmail(email)!!
+        externalUsers[user.id] = email
+        notifySubscribers()
+        return user.id
+    }
+
+    fun getUserEmail(userId: UUID): String? {
+        return externalUsers[userId]
+    }
+
+    suspend fun addUserToTrip(tripId: UUID, email: String): Boolean {
+        // TODO: Do we need this? Why does this exist?
+
+//        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+//        val user = dbModel.getUserByEmail(email)!!
+//        trip.addUserToTrip(user.id)
+
+        if (dbModel.addUserToTrip(tripId, email)) {
+            notifySubscribers()
+            return true
+        }
+
+        return false
+    }
+
+    suspend fun removeUserFromTrip(tripId: UUID, userId: UUID): Boolean {
+//        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+//        val removed = trip.removeUserFromTrip(userId)
+
+        if (dbModel.removeUserFromTrip(tripId, userId)) {
+            notifySubscribers()
+            return true
+        }
+        return false
+    }
+
+    fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val result = trip.updateDates(newStart, newEnd)
+        notifySubscribers()
+        return result
+    }
+
+    fun updateTripProperties(tripId: UUID, origin: String, destination: String) {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        trip.tripProperties.destination = destination
+        trip.tripProperties.origin = origin
+        notifySubscribers()
     }
 
     fun getDayEvents(trip: Trip, date: LocalDate) : List<Event> {
@@ -156,6 +280,9 @@ class Model : Publisher() {
     ) {
         // Validate trip ID exists
         val trip = trips[tripId]
+
+//        val trip = dbModel.getTripById(tripId)
+
         if (trip == null) {
             throw IllegalArgumentException("Trip with ID $tripId does not exist")
         }
@@ -195,6 +322,8 @@ class Model : Publisher() {
         
         // Add event to trip
         trip.addEventToTrip(eventId, date)
+
+//        dbModel.saveEvent(event, trip.id)
 
         notifySubscribers()
     }
@@ -464,6 +593,7 @@ class Model : Publisher() {
         if (removedEvent == null) {
             throw IllegalArgumentException("Failed to remove event from events map")
         }
+        notifySubscribers()
     }
     
  

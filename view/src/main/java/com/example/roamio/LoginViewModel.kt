@@ -45,7 +45,7 @@ class LoginViewModel(val model: Model) : Subscriber() {
 
     var password by mutableStateOf("")
 
-    fun login(): Boolean {
+    suspend fun login(): Boolean {
         return model.login(username, password)
     }
 

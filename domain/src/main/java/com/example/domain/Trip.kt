@@ -2,13 +2,8 @@ package com.example.domain
 
 import java.util.UUID
 import java.time.LocalDate
+import javax.print.attribute.standard.Destination
 import kotlin.sequences.generateSequence
-
-enum class TripPropertyPriceRange {
-    CHEAP,
-    MEDIUM,
-    EXPENSIVE
-}
 
 enum class TripPropertyIntensity {
     LOW,
@@ -16,9 +11,11 @@ enum class TripPropertyIntensity {
     HIGH
 }
 
+// TODO: Reconcile Sharang and Rushil changes to this data class
 data class TripProperties (
-    var priceRange: TripPropertyPriceRange = TripPropertyPriceRange.MEDIUM,
-    var location: String = "Waterloo, Canada",
+    var price: Double = 0.0,
+    var origin: String = "Toronto, CA",
+    var destination: String = "Waterloo, CA",
     var intensity: TripPropertyIntensity = TripPropertyIntensity.MEDIUM){
 }
 

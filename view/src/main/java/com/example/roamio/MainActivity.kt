@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,16 +42,33 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.example.domain.DBInterface
 import com.example.domain.User
 import com.example.domain.Model
 import com.example.roamio.ui.theme.RoamioTheme
+import com.example.model.DBRepository
+
 class MainActivity : ComponentActivity() {
-    val model = Model()
+    // TODO: Determine if this is the right place to dependency inject
+
+//    val dbModel = DBRepository("filler", "filler")
+    val repo = DBRepository("https://jboktwcwyuclwmykxfhq.supabase.co",
+        "sb_secret_9pOBAEfOYvZUn6pL9ghkHw_IZ7dz_g5")
+
+    val dbModel = DBInterface(repo)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
+
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            LaunchedEffect(key1 = Unit) {
+                if (!dbModel.initialize()) {
+                    println("Database Connection Failed")
+                }
+            }
+            val model = Model(dbModel)
             Navigator(LoginView(model))
         }
     }

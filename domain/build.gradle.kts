@@ -19,6 +19,10 @@ dependencies {
     implementation(libs.koog.executor.openai.client)
     implementation(libs.koog.features.event.handler)
     testImplementation(kotlin("test"))
+    testImplementation(project(":model"))
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    // For Groovy Gradle
+    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")
 }
 
 tasks.test {

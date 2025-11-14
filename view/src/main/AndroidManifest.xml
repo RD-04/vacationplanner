@@ -11,16 +11,16 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Roamio">
-        <activity
-            android:name=".Home"
-            android:exported="false"
-            android:label="@string/title_activity_home"
-            android:theme="@style/Theme.Roamio" />
-        <activity
-            android:name=".TripSettings"
-            android:exported="false"
-            android:label="@string/title_activity_trip_settings"
-            android:theme="@style/Theme.Roamio" />
+<!--        <activity-->
+<!--            android:name=".Home"-->
+<!--            android:exported="false"-->
+<!--            android:label="@string/title_activity_home"-->
+<!--            android:theme="@style/Theme.Roamio" />-->
+<!--        <activity-->
+<!--            android:name=".TripSettings"-->
+<!--            android:exported="false"-->
+<!--            android:label="@string/title_activity_trip_settings"-->
+<!--            android:theme="@style/Theme.Roamio" />-->
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -50,12 +50,14 @@ import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 import java.util.UUID
 
-class TripSettingsViewModel (val model: Model, trip: Trip) : Subscriber() {
+class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
     val tripId: UUID = trip.id
     var name by mutableStateOf(trip.name)
     var members = mutableStateListOf<UUID>().apply {
         addAll(trip.getUserIds())
     }
+    var origin by mutableStateOf(trip.tripProperties.origin)
+    var destination by mutableStateOf(trip.tripProperties.destination)
 
     var startDate by mutableStateOf(trip.startDate)
     var endDate by mutableStateOf(trip.endDate)
@@ -69,9 +71,12 @@ class TripSettingsViewModel (val model: Model, trip: Trip) : Subscriber() {
         val trip = model.getTrip(tripId)
 
         name = trip?.name ?: name
-        members = mutableStateListOf<UUID>().apply {
-            addAll(trip?.getUserIds() ?: emptyList())
-        }
+        // update existing snapshot list to trigger Compose recomposition
+        members.clear()
+        members.addAll(trip?.getUserIds() ?: emptyList())
+
+        origin = trip?.tripProperties?.origin ?: origin
+        destination = trip?.tripProperties?.destination ?: destination
 
         startDate = trip?.startDate ?: startDate
         endDate = trip?.endDate ?: endDate
