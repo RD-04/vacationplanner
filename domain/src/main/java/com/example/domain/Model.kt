@@ -198,10 +198,12 @@ class Model (
         return result
     }
 
-    fun updateTripProperties(tripId: UUID, origin: String, destination: String) {
+    fun updateTripProperties(tripId: UUID, origin: String, destination: String, budget: TripPropertyBudget, intensity: TripPropertyIntensity) {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         trip.tripProperties.destination = destination
         trip.tripProperties.origin = origin
+        trip.tripProperties.budget = budget
+        trip.tripProperties.intensity = intensity
         notifySubscribers()
     }
 
@@ -221,7 +223,6 @@ class Model (
         notifySubscribers()
     }
 
-    // TODO: need to test (integration)
     fun suggestAIEvent(tripId: UUID, date: LocalDate): Boolean {
         if (!isAiEnabled) {
             return false
