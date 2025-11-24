@@ -115,10 +115,11 @@ class AIAssistant (val client: LLMClient){
 
     private fun addTripPropertiesToPrompt(prompt: StringBuilder, tripProperties: TripProperties) {
         prompt.appendLine("The recommendation needs to adhere to the following:")
-        // todo: add back priceRange (removed temporarily due to db changes)
-        //prompt.appendLine("The price must be: " + tripProperties.priceRange.name)
+        prompt.appendLine("The price must be: " + tripProperties.budget.name)
         prompt.appendLine("The location must be: " + tripProperties.destination)
         prompt.appendLine("The intensity of the Event must be: " + tripProperties.intensity.name)
+
+        prompt.appendLine("Make it as specific as possible. For example, if the activity is Museum Tour, you should give the name of the museum")
         prompt.appendLine()
     }
 
