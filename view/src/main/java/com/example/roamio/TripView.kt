@@ -644,12 +644,19 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         val coroutineScope = rememberCoroutineScope()
 
         IconButton(onClick = {
-            coroutineScope.launch {
-                val success = viewModel.getAiSuggestion() // suspend function
-                if (!success) {
-                    Toast.makeText(context, "AI is feeling sleepy rn...", Toast.LENGTH_SHORT).show()
+            if (viewModel.isAiEnabled()) {
+                Toast.makeText(context, "AI is thinking...", Toast.LENGTH_SHORT).show()
+
+                coroutineScope.launch {
+                    val success = viewModel.getAiSuggestion() // suspend function
+                    if (!success) {
+                        Toast.makeText(context, "AI failed... :(", Toast.LENGTH_SHORT).show()
+                    }
                 }
+            } else {
+                Toast.makeText(context, "AI is disabled... Check API keys", Toast.LENGTH_SHORT).show()
             }
+
         }) {
             Icon(Robot, contentDescription = "Get an AI-recommendation for an event for the day")
         }
