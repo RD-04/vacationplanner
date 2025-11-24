@@ -136,6 +136,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             Spacer(modifier = Modifier.height(32.dp))
             TripDates(startState = startState, endState = endState)
             Spacer(modifier = Modifier.height(32.dp))
+            TripProperties()
             SaveButton {
 
                 model.updateTripName(trip.id, tripTitle)
@@ -404,6 +405,15 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Save")
+        }
+    }
+
+    @Composable
+    fun TripProperties() {
+        Column {
+            Text(text = "Trip Properties", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+
         }
     }
 }

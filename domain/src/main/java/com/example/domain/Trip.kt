@@ -11,12 +11,20 @@ enum class TripPropertyIntensity {
     HIGH
 }
 
+enum class TripPropertyBudget {
+    CHEAP,
+    MODERATE,
+    EXPENSIVE
+}
+
 // TODO: Reconcile Sharang and Rushil changes to this data class
 data class TripProperties (
     var price: Double = 0.0,
     var origin: String = "Toronto, CA",
     var destination: String = "Waterloo, CA",
-    var intensity: TripPropertyIntensity = TripPropertyIntensity.MEDIUM){
+    var intensity: TripPropertyIntensity = TripPropertyIntensity.MEDIUM,
+    var budget: TripPropertyBudget = TripPropertyBudget.MODERATE,
+    ){
 }
 
 class DayPlan (val date: LocalDate){
@@ -67,6 +75,11 @@ class Trip (
         }.associateWith { date -> DayPlan(date) }.toMutableMap()
 
     var id: UUID = UUID.randomUUID()
+
+    fun updateTripBudget(budget: TripPropertyBudget) {
+        tripProperties.budget = budget;
+    }
+
     fun getTripName() : String {
         return this.name
     }

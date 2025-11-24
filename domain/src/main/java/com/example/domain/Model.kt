@@ -221,7 +221,13 @@ class Model (
         notifySubscribers()
     }
 
-    // TODO: need to test (integration)
+
+    fun changeTripBudget(tripId: UUID, budget: TripPropertyBudget) {
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        trip.updateTripBudget(budget)
+        notifySubscribers()
+    }
+
     fun suggestAIEvent(tripId: UUID, date: LocalDate): Boolean {
         if (!isAiEnabled) {
             return false
