@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.Checkbox
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -64,6 +65,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import com.example.domain.TripPropertyBudget
 import com.example.domain.User
 import com.example.model.TripDTO
 import com.example.model.TripUpdateDTO
@@ -142,7 +144,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 model.updateTripName(trip.id, tripTitle)
 
                 // Persist origin/destination changes
-                model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination)
+                model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination, viewModel.budget)
 
                 // Persist selected dates (if any) back to model interpreting millis as UTC
                 val startMillis = startState.selectedDateMillis ?: startMillisInit
@@ -152,6 +154,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 val newEnd = Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).toLocalDate()
 
                 model.updateTripDates(trip.id, newStart, newEnd)
+
                 model.detach(viewModel)
                 navigator.pop()
             }
@@ -410,10 +413,51 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
 
     @Composable
     fun TripProperties() {
+        @Composable
+        fun BudgetCheckbox(
+            label: String,
+            checked: Boolean,
+            onChecked: () -> Unit
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { onChecked() }
+            ) {
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = { onChecked() }
+                )
+                Text(label)
+            }
+        }
+
         Column {
             Text(text = "Trip Properties", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(8.dp))
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                BudgetCheckbox(
+                    label = "$",
+                    checked = viewModel.budget == TripPropertyBudget.CHEAP,
+                    onChecked = { viewModel.budget = TripPropertyBudget.CHEAP }
+                )
+
+                BudgetCheckbox(
+                    label = "$$",
+                    checked = viewModel.budget == TripPropertyBudget.MODERATE,
+                    onChecked = { viewModel.budget = TripPropertyBudget.MODERATE }
+                )
+
+                BudgetCheckbox(
+                    label = "$$$",
+                    checked = viewModel.budget == TripPropertyBudget.EXPENSIVE,
+                    onChecked = { viewModel.budget = TripPropertyBudget.EXPENSIVE }
+                )
+            }
         }
     }
 }

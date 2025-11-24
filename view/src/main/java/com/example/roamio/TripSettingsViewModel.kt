@@ -62,6 +62,8 @@ class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
     var startDate by mutableStateOf(trip.startDate)
     var endDate by mutableStateOf(trip.endDate)
 
+    var budget by mutableStateOf(trip.tripProperties.budget)
+
     // make longer from end as temp solution. todo: extend arbitrary date modification
     fun increaseTripLength() {
         model.increaseTripLength(tripId)
@@ -80,6 +82,8 @@ class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
 
         startDate = trip?.startDate ?: startDate
         endDate = trip?.endDate ?: endDate
+
+        budget = trip?.tripProperties?.budget ?: budget
     }
 }
 
