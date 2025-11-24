@@ -66,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.example.domain.TripPropertyBudget
+import com.example.domain.TripPropertyIntensity
 import com.example.domain.User
 import com.example.model.TripDTO
 import com.example.model.TripUpdateDTO
@@ -144,7 +145,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 model.updateTripName(trip.id, tripTitle)
 
                 // Persist origin/destination changes
-                model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination, viewModel.budget)
+                model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination, viewModel.budget, viewModel.intensity)
 
                 // Persist selected dates (if any) back to model interpreting millis as UTC
                 val startMillis = startState.selectedDateMillis ?: startMillisInit
@@ -414,7 +415,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     @Composable
     fun TripProperties() {
         @Composable
-        fun BudgetCheckbox(
+        fun Checkbox(
             label: String,
             checked: Boolean,
             onChecked: () -> Unit
@@ -437,27 +438,83 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                BudgetCheckbox(
-                    label = "$",
-                    checked = viewModel.budget == TripPropertyBudget.CHEAP,
-                    onChecked = { viewModel.budget = TripPropertyBudget.CHEAP }
-                )
 
-                BudgetCheckbox(
-                    label = "$$",
-                    checked = viewModel.budget == TripPropertyBudget.MODERATE,
-                    onChecked = { viewModel.budget = TripPropertyBudget.MODERATE }
-                )
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)  // equal width
+                ) {
+                    Checkbox(
+                        label = "$",
+                        checked = viewModel.budget == TripPropertyBudget.CHEAP,
+                        onChecked = { viewModel.budget = TripPropertyBudget.CHEAP }
+                    )
+                }
 
-                BudgetCheckbox(
-                    label = "$$$",
-                    checked = viewModel.budget == TripPropertyBudget.EXPENSIVE,
-                    onChecked = { viewModel.budget = TripPropertyBudget.EXPENSIVE }
-                )
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)  // equal width
+                ) {
+                    Checkbox(
+                        label = "$$",
+                        checked = viewModel.budget == TripPropertyBudget.MODERATE,
+                        onChecked = { viewModel.budget = TripPropertyBudget.MODERATE }
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)  // equal width
+                ) {
+                    Checkbox(
+                        label = "$$$",
+                        checked = viewModel.budget == TripPropertyBudget.EXPENSIVE,
+                        onChecked = { viewModel.budget = TripPropertyBudget.EXPENSIVE }
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)  // equal width
+                ) {
+                    Checkbox(
+                        label = "Chill",
+                        checked = viewModel.intensity == TripPropertyIntensity.LOW,
+                        onChecked = { viewModel.intensity = TripPropertyIntensity.LOW }
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)  // equal width
+                ) {
+                    Checkbox(
+                        label = "Standard",
+                        checked = viewModel.intensity == TripPropertyIntensity.MEDIUM,
+                        onChecked = { viewModel.intensity = TripPropertyIntensity.MEDIUM }
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    modifier = Modifier.weight(1f)  // equal width
+                ) {
+                    Checkbox(
+                        label = "Intense",
+                        checked = viewModel.intensity == TripPropertyIntensity.HIGH,
+                        onChecked = { viewModel.intensity = TripPropertyIntensity.HIGH }
+                    )
+                }
             }
         }
     }
+
 }

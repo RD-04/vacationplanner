@@ -198,11 +198,12 @@ class Model (
         return result
     }
 
-    fun updateTripProperties(tripId: UUID, origin: String, destination: String, budget: TripPropertyBudget) {
+    fun updateTripProperties(tripId: UUID, origin: String, destination: String, budget: TripPropertyBudget, intensity: TripPropertyIntensity) {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         trip.tripProperties.destination = destination
         trip.tripProperties.origin = origin
         trip.tripProperties.budget = budget
+        trip.tripProperties.intensity = intensity
         notifySubscribers()
     }
 

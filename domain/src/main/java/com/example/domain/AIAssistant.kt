@@ -119,7 +119,7 @@ class AIAssistant (val client: LLMClient){
         prompt.appendLine("The location must be: " + tripProperties.destination)
         prompt.appendLine("The intensity of the Event must be: " + tripProperties.intensity.name)
 
-        prompt.appendLine("Make it as specific as possible. For example, if the activity is Museum Tour, you should give the name of the museum")
+        prompt.appendLine("Make it as specific as possible, giving names for actual places in the right location")
         prompt.appendLine()
     }
 
