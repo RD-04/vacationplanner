@@ -2,6 +2,7 @@ package com.example.roamio
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -88,12 +90,26 @@ class HomeView (val model: Model) : Screen {
                 .padding(horizontal = 16.dp)
                 .statusBarsPadding()) {
                 Spacer(modifier = Modifier.height(24.dp))
-                Text("Welcome " + viewModel.name, style = TextStyle(
-                    fontSize = 24.sp,
-                    fontFamily = italiana,
-                    fontWeight = FontWeight.Normal,
-                ),
-                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Welcome " + viewModel.name, style = TextStyle(
+                        fontSize = 24.sp,
+                        fontFamily = italiana,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                    )
+
+                    IconButton(onClick = { navigator.push(UserSettingsView(model)) }) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "Settings"
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
                 Logo()
                 Spacer(modifier = Modifier.height(32.dp))

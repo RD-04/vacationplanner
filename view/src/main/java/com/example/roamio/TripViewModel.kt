@@ -57,9 +57,13 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
 
     var dayEvents by mutableStateOf(model.getDayEvents(trip, displayDate))
 
+    fun isAiEnabled(): Boolean {
+        return model.isAiEnabled
+    }
     suspend fun getAiSuggestion() : Boolean {
         return model.suggestAIEvent(trip.id, displayDate)
     }
+
     fun displayNextDay() {
         val tmp = displayDate.plusDays(1)
         if (trip.endDate.equals(tmp) || trip.endDate.isAfter(tmp)) {
