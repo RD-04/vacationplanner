@@ -121,8 +121,10 @@ class HomeView (val model: Model) : Screen {
                     Spacer(modifier = Modifier.weight(1f))
                     Button(onClick = {
                         scope.launch {
-                            model.createTrip()
+                            val newTrip = model.createTrip()
                             trips = viewModel.getUserTrips().toList()
+                            // Open settings immediately so user can edit details
+                            navigator.push(TripSettingsView(model, newTrip))
                         }
                     }) {
                         Text("Create Trip")
