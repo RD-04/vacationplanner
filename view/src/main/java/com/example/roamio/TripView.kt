@@ -49,8 +49,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,48 +113,50 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
 
 
         RoamioTheme {
-            Scaffold(
-                topBar = {
-                    IconButton(onClick = {
-                        model.detach(viewModel)
-                        navigator.pop()
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            CompositionLocalProvider(LocalContentColor provides Color.Black) {
+                Scaffold(
+                    topBar = {
+                        IconButton(onClick = {
+                            model.detach(viewModel)
+                            navigator.pop()
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
                     }
+                ) { innerPadding ->
+                    TripScreen(
+                        modifier = Modifier.padding(innerPadding),
+                        viewModel = viewModel,
+                        onAddEventClicked = { showAddEventModal = true },
+                        onEventClicked = {
+                            selectedEvent = it
+                            showBottomSheet = true
+                        }
+                    )
                 }
-            ) { innerPadding ->
-                TripScreen(
-                    modifier = Modifier.padding(innerPadding),
-                    viewModel = viewModel,
-                    onAddEventClicked = { showAddEventModal = true },
-                    onEventClicked = {
-                        selectedEvent = it
-                        showBottomSheet = true
-                    }
-                )
-            }
 
-            if (showAddEventModal) {
-                AddEventModal(
-                    onDismiss = { showAddEventModal = false },
-                    viewModel = viewModel
-                )
-            }
+                if (showAddEventModal) {
+                    AddEventModal(
+                        onDismiss = { showAddEventModal = false },
+                        viewModel = viewModel
+                    )
+                }
 
-            if (showBottomSheet) {
-                ModalBottomSheet(
-                    onDismissRequest = {
-                        showBottomSheet = false
-                    },
-                    sheetState = sheetState
-                ) {
-                    selectedEvent?.let {
-                        EventDetailsSheet(event = it, viewModel = viewModel) {
-                            scope.launch {
-                                sheetState.hide()
-                            }.invokeOnCompletion {
-                                if (!sheetState.isVisible) {
-                                    showBottomSheet = false
+                if (showBottomSheet) {
+                    ModalBottomSheet(
+                        onDismissRequest = {
+                            showBottomSheet = false
+                        },
+                        sheetState = sheetState
+                    ) {
+                        selectedEvent?.let {
+                            EventDetailsSheet(event = it, viewModel = viewModel) {
+                                scope.launch {
+                                    sheetState.hide()
+                                }.invokeOnCompletion {
+                                    if (!sheetState.isVisible) {
+                                        showBottomSheet = false
+                                    }
                                 }
                             }
                         }

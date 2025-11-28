@@ -29,12 +29,42 @@ class Model (
     val aiAssistant: AIAssistant?
     private var realtimeSubscribed = false
     val realtimeListener = object : RealtimeListener {
+        override fun onTripChanged(changeType: ChangeType, trip: Trip?) {
+            if (trip == null) return
+            println("Model: onTripChanged change=$changeType tripId=${trip.id}")
+            when (changeType) {
+                ChangeType.INSERT, ChangeType.UPDATE -> {
+                    trips[trip.id] = trip
+                    // keep user's trip list in sync
+                    if (trip.primaryUserId == user.id || trip.users.contains(user.id)) {
+                        if (!user.trips.any { it.id == trip.id }) {
+                            user.addTrip(trip)
+                        } else {
+                            val idx = user.trips.indexOfFirst { it.id == trip.id }
+                            if (idx >= 0) user.trips[idx] = trip
+                        }
+                    }
+                    notifySubscribers()
+                }
+                ChangeType.DELETE -> {
+                    trips.remove(trip.id)
+                    user.removeTrip(trip)
+                    notifySubscribers()
+                }
+            }
+        }
+
         override fun onEventChanged(changeType: ChangeType, event: Event?) {
             println("Model: onEventChanged called with change=$changeType eventId=${event?.id}")
             when (changeType) {
                 ChangeType.INSERT, ChangeType.UPDATE -> {
                     if (event != null) {
                         events[event.id] = event
+                        trips.values.forEach { trip ->
+                            if (trip.containsEvent(event.id)) {
+                                // event data changed, trip totals / day plans may change
+                            }
+                        }
                         println("Model: stored event ${event.id}, notifying subscribers")
                         notifySubscribers()
                     }
