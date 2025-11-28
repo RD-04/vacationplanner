@@ -211,7 +211,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                     showEditAccommodation = true
                                 },
                             shape = RoundedCornerShape(8.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F7F7))
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFE0F2F1))
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 // Show only: "Accommodation - {Location}"

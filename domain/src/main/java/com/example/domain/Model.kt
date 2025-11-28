@@ -518,15 +518,18 @@ class Model (
         when (event) {
             is Accommodation -> {
                 // Check for accommodation conflicts (only one per night)
+                // Allow back-to-back accommodations where one checks out on the same day another checks in.
+                // Consider an accommodation conflict when date ranges overlap (not merely touch).
                 val conflictingAccommodation = tripEvents.filterIsInstance<Accommodation>()
                     .any { existing ->
-                        existing.checkInDate == event.checkInDate || 
-                        existing.checkOutDate == event.checkOutDate ||
-                        (existing.checkInDate.isBefore(event.checkOutDate) && existing.checkOutDate.isAfter(event.checkInDate))
+                        // No overlap if new.checkIn >= existing.checkOut OR new.checkOut <= existing.checkIn
+                        val noOverlap = event.checkInDate >= existing.checkOutDate || event.checkOutDate <= existing.checkInDate
+                        // Conflict exists when ranges overlap (i.e., not noOverlap)
+                        !noOverlap
                     }
-                
+
                 if (conflictingAccommodation) {
-                    throw IllegalArgumentException("Accommodation conflict: Only one accommodation per night allowed")
+                    throw IllegalArgumentException("Accommodation conflict: overlapping accommodation dates")
                 }
             }
             
@@ -844,15 +847,16 @@ class Model (
         when (event) {
             is Accommodation -> {
                 // Check for accommodation conflicts (only one per night)
+                // Allow back-to-back accommodations where one checks out on the same day another checks in.
+                // Conflict when date ranges overlap (not merely touch).
                 val conflictingAccommodation = tripEvents.filterIsInstance<Accommodation>()
                     .any { existing ->
-                        existing.checkInDate == event.checkInDate || 
-                        existing.checkOutDate == event.checkOutDate ||
-                        (existing.checkInDate.isBefore(event.checkOutDate) && existing.checkOutDate.isAfter(event.checkInDate))
+                        val noOverlap = event.checkInDate >= existing.checkOutDate || event.checkOutDate <= existing.checkInDate
+                        !noOverlap
                     }
-                
+
                 if (conflictingAccommodation) {
-                    throw IllegalArgumentException("Accommodation conflict: Only one accommodation per night allowed")
+                    throw IllegalArgumentException("Accommodation conflict: overlapping accommodation dates")
                 }
             }
             
