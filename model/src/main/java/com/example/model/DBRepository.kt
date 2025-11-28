@@ -1131,7 +1131,6 @@ class DBRepository(
         println("DBRepository: realtimeListener set")
 
         subscriptionJobs += listOf(
-            GlobalScope.launch { subscribeToTripTable() },
             GlobalScope.launch { subscribeToEventTable() },
             GlobalScope.launch { subscribeToEventDetailTable("accommodation_event", "event_id") },
             GlobalScope.launch { subscribeToEventDetailTable("transport_event", "event_id") },
@@ -1158,24 +1157,6 @@ class DBRepository(
         }
         subscriptionChannels.clear()
         realtimeListener = null
-    }
-
-    private suspend fun subscribeToTripTable() {
-        try {
-            val channel = supabase.channel("trip_changes")
-            subscriptionChannels.add(channel)
-            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "trip"
-            }
-            channel.subscribe()
-            println("DBRepository: subscribed to trip table realtime channel")
-            changeFlow.collect { action ->
-                println("DBRepository: trip table change -> ${action::class.simpleName}")
-                handleTripChange(action)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
     }
 
     private suspend fun subscribeToEventTable() {
@@ -1242,53 +1223,6 @@ class DBRepository(
                     println("DBRepository: handleEventChange -> ignored action ${action::class.simpleName}")
                 }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    private suspend fun handleTripChange(action: PostgresAction) {
-        val record = when (action) {
-            is PostgresAction.Insert -> action.record
-            is PostgresAction.Update -> action.record
-            is PostgresAction.Delete -> action.oldRecord
-            else -> null
-        } ?: return
-
-        val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-        try {
-            val tripDTO = Json.decodeFromString<TripDTO>(recordJson)
-            val tripId = UUID.fromString(tripDTO.trip_id)
-            println("DBRepository: handleTripChange -> ${action::class.simpleName} id=$tripId")
-
-            val changeType = when (action) {
-                is PostgresAction.Insert -> ChangeType.INSERT
-                is PostgresAction.Update -> ChangeType.UPDATE
-                is PostgresAction.Delete -> ChangeType.DELETE
-                else -> return
-            }
-
-            val trip: Trip? = if (changeType != ChangeType.DELETE) {
-                // Re-fetch full trip with users and events
-                getTripById(tripId)
-            } else {
-                // For delete we can construct a minimal Trip just with id/name
-                val properties = TripProperties(
-                    price = tripDTO.price,
-                    destination = tripDTO.destination,
-                    intensity = TripPropertyIntensity.MEDIUM
-                )
-                Trip(
-                    name = tripDTO.name,
-                    primaryUserId = UUID.randomUUID(),
-                    startDate = LocalDate.parse(tripDTO.start_date),
-                    endDate = LocalDate.parse(tripDTO.end_date),
-                    tripProperties = properties
-                ).also { it.id = tripId }
-            }
-
-            println("DBRepository: forwarding trip change $changeType for $tripId (trip null? ${trip == null})")
-            realtimeListener?.onTripChanged(changeType, trip)
         } catch (e: Exception) {
             e.printStackTrace()
         }
