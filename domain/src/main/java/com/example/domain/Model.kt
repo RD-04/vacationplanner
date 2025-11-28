@@ -12,9 +12,9 @@ class Model (
 ) : Publisher() {
     companion object {
         // When allowing for AI features, change the comment to use the real key
-        //const val OPENAPI_KEY: String = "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"
+        const val OPENAPI_KEY: String = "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"
 
-        const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
+        // const val OPENAPI_KEY: String = "pleaseOpenAIGiveMeAccess"
     }
 
     lateinit var user: User

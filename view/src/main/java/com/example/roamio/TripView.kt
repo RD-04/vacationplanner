@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -166,22 +168,35 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         onAddEventClicked: () -> Unit,
         onEventClicked: (Event) -> Unit
     ) {
+        val listState = rememberLazyListState()
+        val localScope = rememberCoroutineScope()
+
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .background(Color(0xFFF0F0F0))
                 .padding(16.dp)
         ) {
-            TripHeader(trip = viewModel.trip, onAddEventClicked = onAddEventClicked)
+            TripHeader(
+                trip = viewModel.trip,
+                onAddEventClicked = onAddEventClicked,
+                onSuggestionAdded = { hour ->
+                    // scroll to hour (0-23)
+                    // launch a coroutine since animateScrollToItem is suspending
+                    localScope.launch {
+                        listState.animateScrollToItem(hour)
+                    }
+                }
+            )
             Spacer(modifier = Modifier.height(16.dp))
             DateNavigator(viewModel)
             Spacer(modifier = Modifier.height(16.dp))
-            Timeline(viewModel, onEventClicked)
+            Timeline(viewModel, onEventClicked, listState)
         }
     }
 
     @Composable
-    fun TripHeader(trip: Trip, onAddEventClicked: () -> Unit) {
+    fun TripHeader(trip: Trip, onAddEventClicked: () -> Unit, onSuggestionAdded: (Int) -> Unit) {
         val navigator = LocalNavigator.currentOrThrow
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -207,7 +222,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                         contentDescription = "Add Event"
                     )
                 }
-                getAiSuggestionButton()
+                getAiSuggestionButton(onSuggestionAdded = onSuggestionAdded)
                 IconButton(onClick = { navigator.push(TripSettingsView(model, trip)) }) {
                     Icon(
                         Icons.Default.Settings,
@@ -240,7 +255,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun Timeline(viewModel: TripViewModel, onEventClicked: (Event) -> Unit) {
+    fun Timeline(viewModel: TripViewModel, onEventClicked: (Event) -> Unit, listState: LazyListState) {
         val eventsByHour = viewModel.dayEvents.groupBy {
             when (it) {
                 is Activity -> it.startDateTime.hour
@@ -250,7 +265,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             }
         }
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
             items(24) { hour ->
                 HourTimeline(hour = hour, events = eventsByHour[hour] ?: emptyList(), onEventClicked)
             }
@@ -648,22 +663,43 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun getAiSuggestionButton() {
+    fun getAiSuggestionButton(onSuggestionAdded: (Int) -> Unit) {
         val context = LocalContext.current
+        val appContext = context.applicationContext
         val coroutineScope = rememberCoroutineScope()
 
         IconButton(onClick = {
             if (viewModel.isAiEnabled()) {
-                Toast.makeText(context, "AI is thinking...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "AI is thinking...", Toast.LENGTH_SHORT).show()
 
                 coroutineScope.launch {
+                    val beforeIds = viewModel.dayEvents.map { it.id }
                     val success = viewModel.getAiSuggestion() // suspend function
-                    if (!success) {
-                        Toast.makeText(context, "AI failed... :(", Toast.LENGTH_SHORT).show()
+
+                    if (success) {
+                        // Try to find the newly added event (one whose id wasn't present before)
+                        val newEvent = viewModel.dayEvents.firstOrNull { it.id !in beforeIds }
+                        if (newEvent != null) {
+                            // Determine hour if available
+                            val hour = when (newEvent) {
+                                is Activity -> newEvent.startDateTime.hour
+                                is Transport -> newEvent.startDateTime.hour
+                                is Food -> newEvent.startDateTime.hour
+                                else -> null
+                            }
+
+                            if (hour != null) {
+                                onSuggestionAdded(hour)
+                            }
+                        }
+
+                        Toast.makeText(appContext, "AI suggestion added!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(appContext, "AI failed... :(", Toast.LENGTH_SHORT).show()
                     }
                 }
             } else {
-                Toast.makeText(context, "AI is disabled... Check API keys", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "AI is disabled... Check API keys", Toast.LENGTH_SHORT).show()
             }
 
         }) {

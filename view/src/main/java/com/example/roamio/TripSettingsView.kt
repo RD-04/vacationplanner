@@ -110,7 +110,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             members = viewModel.members.toList()
         }
 
-//        Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
             Title(
                 title = tripTitle,
                 onValueChange = { tripTitle = it }
@@ -160,6 +160,8 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 navigator.pop()
             }
         }
+
+    }
 
     @Composable
     fun PageTitle() {
