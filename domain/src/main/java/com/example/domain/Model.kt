@@ -320,9 +320,20 @@ class Model (
         
         // Add event to model
         events[eventId] = event
-        
-        // Add event to trip
-        trip.addEventToTrip(eventId, date)
+
+        // Add event to trip. For accommodations, attach the event to every day in its date range
+        when (event) {
+            is Accommodation -> {
+                var d = event.checkInDate
+                while (!d.isAfter(event.checkOutDate)) {
+                    trip.addEventToTrip(eventId, d)
+                    d = d.plusDays(1)
+                }
+            }
+            else -> {
+                trip.addEventToTrip(eventId, date)
+            }
+        }
 
 //        dbModel.saveEvent(event, trip.id)
 

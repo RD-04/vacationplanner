@@ -60,9 +60,7 @@ data class Accommodation(
 ) {
     init {
         require(checkInDate.isBefore(checkOutDate)) { "Check-in date must be before check-out date" }
-        require(java.time.temporal.ChronoUnit.DAYS.between(checkInDate, checkOutDate) == 1L) { 
-            "Accommodation must be for exactly one night" 
-        }
+        // Allow multi-night stays: only require check-in before check-out
         require(checkInDate.isAfter(LocalDate.of(1900, 1, 1))) { 
             "Check-in date must be after January 1, 1900" 
         }
