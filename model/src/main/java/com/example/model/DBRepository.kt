@@ -23,6 +23,20 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.security.Provider
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -66,6 +80,7 @@ class DBRepository(
                 supabaseUrl = supabaseUrl,
                 supabaseKey = supabaseAnonKey
             ) {
+                httpEngine = CIO.create()
                 install(Postgrest)
                 install(Auth)
                 install(Realtime)
