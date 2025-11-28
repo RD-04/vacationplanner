@@ -274,8 +274,7 @@ fun TripCard(
                 )
 
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = "${trip.tripProperties.origin} →")
-                    Text(text = trip.tripProperties.destination)
+                    Text(text = trip.name, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = String.format("$%.2f", totalCost), color = Color.Gray)
                 }
