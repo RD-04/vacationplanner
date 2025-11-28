@@ -1,6 +1,8 @@
 package com.example.model
 
+import com.example.domain.ChangeType
 import com.example.domain.Event
+import com.example.domain.RealtimeListener
 import com.example.domain.Repository
 import com.example.domain.Trip
 import com.example.domain.User
@@ -21,6 +23,7 @@ class MockRepository : Repository {
     private val userPasswords: MutableMap<UUID, String> = mutableMapOf()
     
     private var isInitialized = false
+    private var realtimeListener: RealtimeListener? = null
     
     override suspend fun initialize(): Boolean {
         isInitialized = true
@@ -321,6 +324,29 @@ class MockRepository : Repository {
         tripEvents.clear()
         usersByEmail.clear()
         userPasswords.clear()
+    }
+
+    // Realtime subscriptions
+    override suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener) {
+        requireInitialized()
+        realtimeListener = listener
+    }
+
+    override suspend fun unsubscribeFromRealtimeUpdates() {
+        realtimeListener = null
+    }
+
+    // Helper methods for testing to manually trigger callbacks
+    fun triggerTripUpdate(trip: Trip, changeType: ChangeType) {
+        realtimeListener?.onTripChanged(changeType, trip)
+    }
+
+    fun triggerEventUpdate(event: Event, changeType: ChangeType) {
+        realtimeListener?.onEventChanged(changeType, event)
+    }
+
+    fun triggerUserUpdate(user: User, changeType: ChangeType) {
+        realtimeListener?.onUserChanged(changeType, user)
     }
 }
 

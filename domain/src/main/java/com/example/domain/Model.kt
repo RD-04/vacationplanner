@@ -27,6 +27,31 @@ class Model (
 
     val isAiEnabled: Boolean
     val aiAssistant: AIAssistant?
+    private var realtimeSubscribed = false
+    val realtimeListener = object : RealtimeListener {
+        override fun onEventChanged(changeType: ChangeType, event: Event?) {
+            println("Model: onEventChanged called with change=$changeType eventId=${event?.id}")
+            when (changeType) {
+                ChangeType.INSERT, ChangeType.UPDATE -> {
+                    if (event != null) {
+                        events[event.id] = event
+                        println("Model: stored event ${event.id}, notifying subscribers")
+                        notifySubscribers()
+                    }
+                }
+                ChangeType.DELETE -> {
+                    if (event != null) {
+                        events.remove(event.id)
+                        trips.values.forEach { trip ->
+                            trip.removeEventFromAllDays(event.id)
+                        }
+                        println("Model: removed event ${event.id}, notifying subscribers")
+                        notifySubscribers()
+                    }
+                }
+            }
+        }
+    }
 
     init {
         isAiEnabled = runBlocking {
@@ -75,6 +100,8 @@ class Model (
             val user = dbModel.signInUser(username, password)!!
             this.user = user
             getUserData()
+            ensureRealtimeUpdates()
+            println("Model: login successful for user ${user.id}")
 
             user.loggedIn
         } catch (e: Exception) {
@@ -88,6 +115,8 @@ class Model (
             val user = dbModel.signUpUser(username, email, password)!!
             this.user = user
             getUserData()
+            ensureRealtimeUpdates()
+            println("Model: signUp successful for user ${user.id}")
 
             return user.loggedIn
         } catch (e: Exception) {
@@ -111,7 +140,25 @@ class Model (
     }
 
     fun logout() {
+        runBlocking {
+            if (realtimeSubscribed) {
+                dbModel.unsubscribeFromRealtimeUpdates()
+                realtimeSubscribed = false
+            }
+        }
         user.logout()
+    }
+
+    private suspend fun ensureRealtimeUpdates() {
+        if (!realtimeSubscribed) {
+            try {
+                dbModel.subscribeToRealtimeUpdates(realtimeListener)
+                realtimeSubscribed = true
+                println("Model: subscribed to realtime updates")
+            } catch (e: Exception) {
+                println("Failed to subscribe to realtime updates: ${e.message}")
+            }
+        }
     }
 
     suspend fun createTrip(
