@@ -37,4 +37,16 @@ interface Repository {
     // Connection management
     suspend fun initialize(): Boolean
     suspend fun close()
+
+    // Realtime subscriptions
+    /**
+     * Subscribe to realtime updates for all tables.
+     * @param listener The listener to receive update callbacks
+     */
+    suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener)
+
+    /**
+     * Unsubscribe from all realtime updates.
+     */
+    suspend fun unsubscribeFromRealtimeUpdates()
 }

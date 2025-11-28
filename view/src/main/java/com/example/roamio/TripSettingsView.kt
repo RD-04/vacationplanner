@@ -140,12 +140,14 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             TripDates(startState = startState, endState = endState)
             Spacer(modifier = Modifier.height(32.dp))
             TripProperties()
+            val scope = rememberCoroutineScope()
             SaveButton {
-
                 model.updateTripName(trip.id, tripTitle)
 
                 // Persist origin/destination changes
-                model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination, viewModel.budget, viewModel.intensity)
+                scope.launch {
+                    model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination, viewModel.budget, viewModel.intensity)
+                }
 
                 // Persist selected dates (if any) back to model interpreting millis as UTC
                 val startMillis = startState.selectedDateMillis ?: startMillisInit
@@ -154,7 +156,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 val newStart = Instant.ofEpochMilli(startMillis).atZone(ZoneOffset.UTC).toLocalDate()
                 val newEnd = Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).toLocalDate()
 
-                model.updateTripDates(trip.id, newStart, newEnd)
+                scope.launch {
+                    model.updateTripDates(trip.id, newStart, newEnd)
+                }
 
                 model.detach(viewModel)
                 navigator.pop()

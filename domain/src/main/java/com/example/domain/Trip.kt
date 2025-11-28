@@ -127,6 +127,12 @@ class Trip (
         }
     }
 
+    fun removeEventFromAllDays(eventId: UUID) {
+        dayPlans.values.forEach { dayPlan ->
+            dayPlan.removeEvent(eventId)
+        }
+    }
+
     fun getEventIds(): MutableList<UUID> {
         return dayPlans.values.flatMap { it.events }.toMutableList()
     }

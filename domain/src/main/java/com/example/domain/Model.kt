@@ -5,6 +5,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
 import kotlin.collections.get
 
 class Model (
@@ -28,6 +30,183 @@ class Model (
     val isAiEnabled: Boolean
     val aiAssistant: AIAssistant?
 
+    // Realtime listener to handle database updates
+    private val realtimeListener = object : RealtimeListener {
+        override fun onUserChanged(changeType: ChangeType, user: User?) {
+            if (user != null && user.id == this@Model.user.id) {
+                when (changeType) {
+                    ChangeType.UPDATE -> {
+                        this@Model.user = user
+                        notifySubscribers()
+                    }
+                    ChangeType.DELETE -> {
+                        // User was deleted - handle logout
+                        GlobalScope.launch {
+                            logout()
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+
+        override fun onTripChanged(changeType: ChangeType, trip: Trip?) {
+            println("Model.onTripChanged: changeType=$changeType, trip=${if (trip != null) "Trip(id=${trip.id}, name=${trip.name})" else "null"}")
+            if (trip != null) {
+                when (changeType) {
+                    ChangeType.INSERT, ChangeType.UPDATE -> {
+                        println("Model.onTripChanged: Updating trip ${trip.id} in trips map")
+                        trips[trip.id] = trip
+                        // Update user's trip list if this user is part of the trip
+                        if (trip.users.contains(user.id) || trip.primaryUserId == user.id) {
+                            println("Model.onTripChanged: User ${user.id} is part of trip ${trip.id}")
+                            if (!user.trips.contains(trip)) {
+                                println("Model.onTripChanged: Adding trip to user's trip list")
+                                user.addTrip(trip)
+                            } else {
+                                // Update existing trip in user's trip list
+                                val index = user.trips.indexOfFirst { it.id == trip.id }
+                                if (index >= 0) {
+                                    println("Model.onTripChanged: Updating trip at index $index in user's trip list")
+                                    user.trips[index] = trip
+                                }
+                            }
+                        } else {
+                            println("Model.onTripChanged: User ${user.id} is NOT part of trip ${trip.id} (users=${trip.users}, primaryUserId=${trip.primaryUserId})")
+                        }
+                        println("Model.onTripChanged: Notifying subscribers")
+                        notifySubscribers()
+                    }
+                    ChangeType.DELETE -> {
+                        trips.remove(trip.id)
+                        user.removeTrip(trip)
+                        notifySubscribers()
+                    }
+                }
+            } else {
+                println("Model.onTripChanged: Trip is null, ignoring update")
+            }
+        }
+
+        override fun onEventChanged(changeType: ChangeType, event: Event?) {
+            if (event != null) {
+                when (changeType) {
+                    ChangeType.INSERT, ChangeType.UPDATE -> {
+                        events[event.id] = event
+                        // Update trip if event belongs to a trip we're tracking
+                        trips.values.forEach { trip ->
+                            if (trip.containsEvent(event.id)) {
+                                notifySubscribers()
+                                return
+                            }
+                        }
+                        notifySubscribers()
+                    }
+                    ChangeType.DELETE -> {
+                        events.remove(event.id)
+                        // Remove from trip's day plans
+                        trips.values.forEach { trip ->
+                            trip.removeEventFromAllDays(event.id)
+                        }
+                        notifySubscribers()
+                    }
+                }
+            } else if (changeType == ChangeType.DELETE) {
+                // Event was deleted but we don't have the event object
+                notifySubscribers()
+            }
+        }
+
+        override fun onUserTripChanged(changeType: ChangeType, tripId: UUID, userId: UUID) {
+            if (userId == this@Model.user.id) {
+                // Launch coroutine to fetch trip asynchronously
+                GlobalScope.launch {
+                    val trip = dbModel.getTripById(tripId)
+                    if (trip != null) {
+                        when (changeType) {
+                            ChangeType.INSERT -> {
+                                trips[tripId] = trip
+                                if (!user.trips.contains(trip)) {
+                                    user.addTrip(trip)
+                                }
+                                notifySubscribers()
+                            }
+                            ChangeType.DELETE -> {
+                                val removedTrip = trips.remove(tripId)
+                                if (removedTrip != null) {
+                                    user.removeTrip(removedTrip)
+                                }
+                                notifySubscribers()
+                            }
+                            else -> {}
+                        }
+                    }
+                }
+            }
+        }
+
+        override fun onAccommodationEventChanged(changeType: ChangeType, eventId: UUID) {
+            handleEventTypeChange(changeType, eventId)
+        }
+
+        override fun onTransportEventChanged(changeType: ChangeType, eventId: UUID) {
+            handleEventTypeChange(changeType, eventId)
+        }
+
+        override fun onActivityEventChanged(changeType: ChangeType, eventId: UUID) {
+            handleEventTypeChange(changeType, eventId)
+        }
+
+        override fun onFoodEventChanged(changeType: ChangeType, eventId: UUID) {
+            handleEventTypeChange(changeType, eventId)
+        }
+
+        override fun onActivityParticipantChanged(changeType: ChangeType, activityId: UUID, userId: UUID) {
+            val event = events[activityId]
+            if (event is Activity) {
+                when (changeType) {
+                    ChangeType.INSERT -> {
+                        if (!event.participants.contains(userId)) {
+                            val updatedEvent = event.copy(participants = event.participants + userId)
+                            events[activityId] = updatedEvent
+                            notifySubscribers()
+                        }
+                    }
+                    ChangeType.DELETE -> {
+                        if (event.participants.contains(userId)) {
+                            val updatedEvent = event.copy(participants = event.participants.filter { it != userId })
+                            events[activityId] = updatedEvent
+                            notifySubscribers()
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+
+        private fun handleEventTypeChange(changeType: ChangeType, eventId: UUID) {
+            when (changeType) {
+                ChangeType.INSERT, ChangeType.UPDATE -> {
+                    // Launch coroutine to fetch event asynchronously
+                    GlobalScope.launch {
+                        val event = dbModel.getEventById(eventId)
+                        if (event != null) {
+                            events[eventId] = event
+                            notifySubscribers()
+                        }
+                    }
+                }
+                ChangeType.DELETE -> {
+                    events.remove(eventId)
+                    trips.values.forEach { trip ->
+                        trip.removeEventFromAllDays(eventId)
+                    }
+                    notifySubscribers()
+                }
+            }
+        }
+    }
+
     init {
         isAiEnabled = runBlocking {
             AIAssistant.verifyOpenAIKey(OPENAPI_KEY)
@@ -47,6 +226,10 @@ class Model (
 
     private suspend fun getUserData() {
         this.user.trips = dbModel.getTripsByUserId(this.user.id)
+        // Also populate the Model's trips map
+        this.user.trips.forEach { trip ->
+            trips[trip.id] = trip
+        }
     }
 
     suspend fun initialize() {
@@ -68,13 +251,38 @@ class Model (
 //
 //        return user.loggedIn
 
+        println("Model.login: Starting login for username: $username")
         return try {
-            val user = dbModel.signInUser(username, password)!!
+            val user = dbModel.signInUser(username, password)
+            if (user == null) {
+                println("Model.login: signInUser returned null")
+                return false
+            }
+            println("Model.login: Got user from signInUser: ${user.id}, loggedIn=${user.loggedIn}")
+            
             this.user = user
+            println("Model.login: Set this.user, now calling getUserData()")
+            
             getUserData()
+            println("Model.login: getUserData() completed. User has ${this.user.trips.size} trips")
 
-            user.loggedIn
+            // Subscribe to realtime updates after successful login
+            try {
+                println("Model.login: Attempting to subscribe to realtime updates")
+                dbModel.subscribeToRealtimeUpdates(realtimeListener)
+                println("Model.login: Successfully subscribed to realtime updates")
+            } catch (e: Exception) {
+                // Log error but don't fail login if realtime subscription fails
+                println("Model.login: Failed to subscribe to realtime updates: ${e.message}")
+                e.printStackTrace()
+            }
+
+            val result = user.loggedIn
+            println("Model.login: Returning ${result}, user.loggedIn=${user.loggedIn}")
+            result
         } catch (e: Exception) {
+            println("Model.login: Exception occurred: ${e.message}")
+            e.printStackTrace()
             false
         }
 
@@ -85,6 +293,9 @@ class Model (
             val user = dbModel.signUpUser(username, email, password)!!
             this.user = user
             getUserData()
+
+            // Subscribe to realtime updates after successful signup
+            dbModel.subscribeToRealtimeUpdates(realtimeListener)
 
             return user.loggedIn
         } catch (e: Exception) {
@@ -107,7 +318,9 @@ class Model (
         return events[id]
     }
 
-    fun logout() {
+    suspend fun logout() {
+        // Unsubscribe from realtime updates before logout
+        dbModel.unsubscribeFromRealtimeUpdates()
         user.logout()
     }
 
@@ -191,19 +404,27 @@ class Model (
         return false
     }
 
-    fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
+    suspend fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         val result = trip.updateDates(newStart, newEnd)
+        // Save to database (will trigger realtime update)
+        GlobalScope.launch {
+            dbModel.updateTrip(trip)
+        }
         notifySubscribers()
         return result
     }
 
-    fun updateTripProperties(tripId: UUID, origin: String, destination: String, budget: TripPropertyBudget, intensity: TripPropertyIntensity) {
+    suspend fun updateTripProperties(tripId: UUID, origin: String, destination: String, budget: TripPropertyBudget, intensity: TripPropertyIntensity) {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         trip.tripProperties.destination = destination
         trip.tripProperties.origin = origin
         trip.tripProperties.budget = budget
         trip.tripProperties.intensity = intensity
+        // Save to database (will trigger realtime update)
+        GlobalScope.launch {
+            dbModel.updateTrip(trip)
+        }
         notifySubscribers()
     }
 
@@ -324,7 +545,10 @@ class Model (
         // Add event to trip
         trip.addEventToTrip(eventId, date)
 
-//        dbModel.saveEvent(event, trip.id)
+        // Save event to database (will trigger realtime update)
+        GlobalScope.launch {
+            dbModel.saveEvent(event, trip.id)
+        }
 
         notifySubscribers()
     }
@@ -594,6 +818,12 @@ class Model (
         if (removedEvent == null) {
             throw IllegalArgumentException("Failed to remove event from events map")
         }
+        
+        // Delete event from database (will trigger realtime update)
+        GlobalScope.launch {
+            dbModel.deleteEvent(eventId)
+        }
+        
         notifySubscribers()
     }
     
@@ -653,6 +883,13 @@ class Model (
         
         // Update event in events map
         events[eventId] = modifiedEvent
+        
+        // Update event in database (will trigger realtime update)
+        GlobalScope.launch {
+            dbModel.updateEvent(modifiedEvent)
+        }
+        
+        notifySubscribers()
     }
     
     private fun modifyAccommodationEvent(

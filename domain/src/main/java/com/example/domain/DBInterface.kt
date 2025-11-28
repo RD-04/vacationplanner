@@ -101,4 +101,13 @@ class DBInterface(private val repository: Repository) {
     suspend fun close() {
         repository.close()
     }
+
+    // Realtime subscriptions
+    suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener) {
+        repository.subscribeToRealtimeUpdates(listener)
+    }
+
+    suspend fun unsubscribeFromRealtimeUpdates() {
+        repository.unsubscribeFromRealtimeUpdates()
+    }
 }
