@@ -153,7 +153,29 @@ class Model (
 
     fun updateTripName(tripId: UUID, newName: String): String {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
-        return trip.updateTripName(newName)
+        val updated = trip.updateTripName(newName)
+        try {
+            runBlocking {
+                dbModel.updateTrip(trip)
+            }
+        } catch (e: Exception) {
+            // Log and continue; still update in-memory state
+            println("Failed to persist trip name update: $e")
+        }
+        // ensure user's trip list references the updated Trip instance
+        try {
+            val idx = user.trips.indexOfFirst { it.id == trip.id }
+            if (idx >= 0) {
+                user.trips[idx] = trip
+            } else {
+                user.addTrip(trip)
+            }
+        } catch (e: Exception) {
+            // ignore if user not initialized yet
+        }
+
+        notifySubscribers()
+        return updated
     }
 
     // TODO: Is it still used?
@@ -197,6 +219,24 @@ class Model (
     fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         val result = trip.updateDates(newStart, newEnd)
+        try {
+            runBlocking {
+                dbModel.updateTrip(trip)
+            }
+        } catch (e: Exception) {
+            println("Failed to persist trip date update: $e")
+        }
+
+        try {
+            val idx = user.trips.indexOfFirst { it.id == trip.id }
+            if (idx >= 0) {
+                user.trips[idx] = trip
+            } else {
+                user.addTrip(trip)
+            }
+        } catch (e: Exception) {
+        }
+
         notifySubscribers()
         return result
     }
@@ -207,6 +247,23 @@ class Model (
         trip.tripProperties.origin = origin
         trip.tripProperties.budget = budget
         trip.tripProperties.intensity = intensity
+        try {
+            runBlocking {
+                dbModel.updateTrip(trip)
+            }
+        } catch (e: Exception) {
+            println("Failed to persist trip properties update: $e")
+        }
+        try {
+            val idx = user.trips.indexOfFirst { it.id == trip.id }
+            if (idx >= 0) {
+                user.trips[idx] = trip
+            } else {
+                user.addTrip(trip)
+            }
+        } catch (e: Exception) {
+        }
+
         notifySubscribers()
     }
 
@@ -325,9 +382,20 @@ class Model (
         println("TYPE: ${event::class}")
         // Add event to model
         events[eventId] = event
-        
-        // Add event to trip
-        trip.addEventToTrip(eventId, date)
+
+        // Add event to trip. For accommodations, attach the event to every day in its date range
+        when (event) {
+            is Accommodation -> {
+                var d = event.checkInDate
+                while (!d.isAfter(event.checkOutDate)) {
+                    trip.addEventToTrip(eventId, d)
+                    d = d.plusDays(1)
+                }
+            }
+            else -> {
+                trip.addEventToTrip(eventId, date)
+            }
+        }
 
         if (!aiSuggested){
             dbModel.saveEvent(event, trip.id)
@@ -514,15 +582,18 @@ class Model (
         when (event) {
             is Accommodation -> {
                 // Check for accommodation conflicts (only one per night)
+                // Allow back-to-back accommodations where one checks out on the same day another checks in.
+                // Consider an accommodation conflict when date ranges overlap (not merely touch).
                 val conflictingAccommodation = tripEvents.filterIsInstance<Accommodation>()
                     .any { existing ->
-                        existing.checkInDate == event.checkInDate || 
-                        existing.checkOutDate == event.checkOutDate ||
-                        (existing.checkInDate.isBefore(event.checkOutDate) && existing.checkOutDate.isAfter(event.checkInDate))
+                        // No overlap if new.checkIn >= existing.checkOut OR new.checkOut <= existing.checkIn
+                        val noOverlap = event.checkInDate >= existing.checkOutDate || event.checkOutDate <= existing.checkInDate
+                        // Conflict exists when ranges overlap (i.e., not noOverlap)
+                        !noOverlap
                     }
-                
+
                 if (conflictingAccommodation) {
-                    throw IllegalArgumentException("Accommodation conflict: Only one accommodation per night allowed")
+                    throw IllegalArgumentException("Accommodation conflict: overlapping accommodation dates")
                 }
             }
             
@@ -840,15 +911,16 @@ class Model (
         when (event) {
             is Accommodation -> {
                 // Check for accommodation conflicts (only one per night)
+                // Allow back-to-back accommodations where one checks out on the same day another checks in.
+                // Conflict when date ranges overlap (not merely touch).
                 val conflictingAccommodation = tripEvents.filterIsInstance<Accommodation>()
                     .any { existing ->
-                        existing.checkInDate == event.checkInDate || 
-                        existing.checkOutDate == event.checkOutDate ||
-                        (existing.checkInDate.isBefore(event.checkOutDate) && existing.checkOutDate.isAfter(event.checkInDate))
+                        val noOverlap = event.checkInDate >= existing.checkOutDate || event.checkOutDate <= existing.checkInDate
+                        !noOverlap
                     }
-                
+
                 if (conflictingAccommodation) {
-                    throw IllegalArgumentException("Accommodation conflict: Only one accommodation per night allowed")
+                    throw IllegalArgumentException("Accommodation conflict: overlapping accommodation dates")
                 }
             }
             
