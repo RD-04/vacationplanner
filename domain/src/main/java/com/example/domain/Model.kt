@@ -29,6 +29,68 @@ class Model (
     val aiAssistant: AIAssistant?
     private var realtimeSubscribed = false
     val realtimeListener = object : RealtimeListener {
+        override fun onTripChanged(changeType: ChangeType, trip: Trip?) {
+            if (trip == null || !::user.isInitialized) return
+            println("Model: onTripChanged change=$changeType tripId=${trip.id}")
+
+            when (changeType) {
+                ChangeType.INSERT, ChangeType.UPDATE -> {
+                    trips[trip.id] = trip
+
+                    // Keep the logged-in user's trip list in sync
+                    val isMember = trip.primaryUserId == user.id || trip.users.contains(user.id)
+                    val existingIndex = user.trips.indexOfFirst { it.id == trip.id }
+                    if (isMember) {
+                        if (existingIndex >= 0) {
+                            user.trips[existingIndex] = trip
+                        } else {
+                            user.addTrip(trip)
+                        }
+                    } else if (existingIndex >= 0) {
+                        // User was removed from this trip
+                        user.removeTrip(trip)
+                    }
+                    notifySubscribers()
+                }
+                ChangeType.DELETE -> {
+                    trips.remove(trip.id)
+                    user.removeTrip(trip)
+                    notifySubscribers()
+                }
+            }
+        }
+
+        override fun onUserTripChanged(changeType: ChangeType, tripId: UUID, userId: UUID) {
+            // Only care about changes affecting the current user
+            if (!::user.isInitialized || userId != user.id) return
+            println("Model: onUserTripChanged change=$changeType tripId=$tripId userId=$userId")
+
+            when (changeType) {
+                ChangeType.INSERT -> {
+                    // Fetch the full trip and add it
+                    val trip = runBlocking { dbModel.getTripById(tripId) }
+                    if (trip != null) {
+                        trips[trip.id] = trip
+                        if (!user.trips.any { it.id == trip.id }) {
+                            user.addTrip(trip)
+                        }
+                        notifySubscribers()
+                    }
+                }
+                ChangeType.DELETE -> {
+                    val existing = trips[tripId]
+                    if (existing != null) {
+                        user.removeTrip(existing)
+                        trips.remove(tripId)
+                        notifySubscribers()
+                    }
+                }
+                ChangeType.UPDATE -> {
+                    // Role changes etc. – UI list doesn't change
+                }
+            }
+        }
+
         override fun onEventChanged(changeType: ChangeType, event: Event?) {
             println("Model: onEventChanged called with change=$changeType eventId=${event?.id}")
             when (changeType) {
