@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +86,7 @@ import com.example.domain.Trip
 import com.example.roamio.ui.theme.RoamioTheme
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -166,22 +169,88 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         onAddEventClicked: () -> Unit,
         onEventClicked: (Event) -> Unit
     ) {
+        val listState = rememberLazyListState()
+        val localScope = rememberCoroutineScope()
+
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .background(Color(0xFFF0F0F0))
                 .padding(16.dp)
         ) {
-            TripHeader(trip = viewModel.trip, onAddEventClicked = onAddEventClicked)
+            TripHeader(
+                trip = viewModel.trip,
+                onAddEventClicked = onAddEventClicked,
+                onSuggestionAdded = { hour ->
+                    // scroll to hour (0-23)
+                    // launch a coroutine since animateScrollToItem is suspending
+                    localScope.launch {
+                        listState.animateScrollToItem(hour)
+                    }
+                }
+            )
             Spacer(modifier = Modifier.height(16.dp))
             DateNavigator(viewModel)
-            Spacer(modifier = Modifier.height(16.dp))
-            Timeline(viewModel, onEventClicked)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Accommodation banner: shows accommodation events for the day and 'hangs' below the date
+            val accommodations = viewModel.dayEvents.filterIsInstance<Accommodation>()
+            if (accommodations.isNotEmpty()) {
+                // make the whole banner area clickable to edit
+                var showEditAccommodation by remember { mutableStateOf(false) }
+                var selectedAccommodation by remember { mutableStateOf<Accommodation?>(null) }
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    accommodations.forEach { acc ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .clickable {
+                                    selectedAccommodation = acc
+                                    showEditAccommodation = true
+                                },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFE0F2F1))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                // Show only: "Accommodation - {Location}"
+                                Text(text = "Accommodation - ${acc.eventLocation}", fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                // If this display date is the check-in day, show the check-in time
+                                if (viewModel.displayDate == acc.checkInDate) {
+                                    Text(text = "Check-in: ${acc.checkInTime}")
+                                }
+
+                                // If this display date is the check-out day, show the check-out time
+                                if (viewModel.displayDate == acc.checkOutDate) {
+                                    Text(text = "Check-out: ${acc.checkOutTime}")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (showEditAccommodation && selectedAccommodation != null) {
+                    EditAccommodationModal(
+                        accommodation = selectedAccommodation!!,
+                        onDismiss = { showEditAccommodation = false; selectedAccommodation = null },
+                        viewModel = viewModel
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Box(modifier = Modifier.weight(1f)) {
+                Timeline(viewModel, onEventClicked, listState)
+            }
         }
     }
 
     @Composable
-    fun TripHeader(trip: Trip, onAddEventClicked: () -> Unit) {
+    fun TripHeader(trip: Trip, onAddEventClicked: () -> Unit, onSuggestionAdded: (Int) -> Unit) {
         val navigator = LocalNavigator.currentOrThrow
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -207,7 +276,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                         contentDescription = "Add Event"
                     )
                 }
-                getAiSuggestionButton()
+                getAiSuggestionButton(onSuggestionAdded = onSuggestionAdded)
                 IconButton(onClick = { navigator.push(TripSettingsView(model, trip)) }) {
                     Icon(
                         Icons.Default.Settings,
@@ -240,7 +309,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun Timeline(viewModel: TripViewModel, onEventClicked: (Event) -> Unit) {
+    fun Timeline(viewModel: TripViewModel, onEventClicked: (Event) -> Unit, listState: LazyListState) {
         val eventsByHour = viewModel.dayEvents.groupBy {
             when (it) {
                 is Activity -> it.startDateTime.hour
@@ -250,7 +319,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             }
         }
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
             items(24) { hour ->
                 HourTimeline(hour = hour, events = eventsByHour[hour] ?: emptyList(), onEventClicked)
             }
@@ -389,15 +458,25 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         var eventLocation by remember { mutableStateOf("") }
         var eventCost by remember { mutableStateOf("") }
         val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
-        var startTimeString by remember { mutableStateOf(LocalTime.now().format(timeFormatter)) }
-        var endTimeString by remember { mutableStateOf(LocalTime.now().plusHours(1).format(timeFormatter)) }
+        var startTimeString by remember { mutableStateOf(LocalDateTime.now().format(timeFormatter)) }
+        var endTimeString by remember { mutableStateOf(LocalDateTime.now().plusHours(1).format(timeFormatter)) }
         var description by remember { mutableStateOf("") }
         var isStartTimeError by remember { mutableStateOf(false) }
         var isEndTimeError by remember { mutableStateOf(false) }
         var mealType by remember { mutableStateOf("Breakfast") } // New state for meal type
 
+        // Accommodation inputs (DD/MM/YYYY)
+        var checkInDateStr by remember { mutableStateOf("") }
+        var checkOutDateStr by remember { mutableStateOf("") }
+        var isCheckInError by remember { mutableStateOf(false) }
+        var isCheckOutError by remember { mutableStateOf(false) }
+        val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
         val keyboardController = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
+
+        val scope = rememberCoroutineScope()
+
 
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -448,6 +527,13 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                     expanded = false
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text("Accommodation") },
+                                onClick = {
+                                    eventType = "Accommodation"
+                                    expanded = false
+                                }
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -484,6 +570,25 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+
+                    if (eventType == "Accommodation") {
+                        OutlinedTextField(
+                            value = checkInDateStr,
+                            onValueChange = { checkInDateStr = it },
+                            label = { Text("Check-in (DD/MM/YYYY)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            isError = isCheckInError
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = checkOutDateStr,
+                            onValueChange = { checkOutDateStr = it },
+                            label = { Text("Check-out (DD/MM/YYYY)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            isError = isCheckOutError
+                        )
                         Spacer(modifier = Modifier.height(16.dp))
                     }
 
@@ -528,45 +633,103 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             },
             confirmButton = {
                 Button(onClick = {
-                    val startTime = try {
-                        LocalTime.parse(startTimeString, timeFormatter)
-                    } catch (e: DateTimeParseException) {
-                        null
-                    }
-                    val endTime = try {
-                        LocalTime.parse(endTimeString, timeFormatter)
-                    } catch (e: DateTimeParseException) {
-                        null
-                    }
+                        if (eventType == "Accommodation") {
+                            // parse dates
+                            val checkIn = try {
+                                LocalDate.parse(checkInDateStr, dateFormatter)
+                            } catch (e: DateTimeParseException) {
+                                null
+                            }
+                            val checkOut = try {
+                                LocalDate.parse(checkOutDateStr, dateFormatter)
+                            } catch (e: DateTimeParseException) {
+                                null
+                            }
 
-                    isStartTimeError = startTime == null
-                    isEndTimeError = endTime == null
+                            isCheckInError = checkIn == null
+                            isCheckOutError = checkOut == null
 
-                    if (startTime != null && endTime != null) {
-                        val additionalParams = mutableMapOf<String, Any>(
-                            "startDateTime" to LocalDateTime.of(viewModel.displayDate, startTime),
-                            "endDateTime" to LocalDateTime.of(viewModel.displayDate, endTime)
-                        )
-                        when (eventType) {
-                            "Activity" -> additionalParams["activityType"] = "tour"
-                            "Food" -> additionalParams["mealType"] = mealType // Use the state variable
-                            "Transport" -> {
-                                additionalParams["transportType"] = "train"
-                                additionalParams["departureLocation"] = "Station A"
-                                additionalParams["arrivalLocation"] = "Station B"
+                            if (checkIn != null && checkOut != null) {
+                                // Validate within trip dates
+                                val tripStart = viewModel.trip.startDate
+                                val tripEnd = viewModel.trip.endDate
+                                if (checkIn.isBefore(tripStart) || checkOut.isAfter(tripEnd) || checkOut.isBefore(checkIn)) {
+                                    // mark errors
+                                    isCheckInError = checkIn.isBefore(tripStart) || checkOut.isBefore(checkIn)
+                                    isCheckOutError = checkOut.isAfter(tripEnd) || checkOut.isBefore(checkIn)
+                                } else {
+                                    val additionalParams = mutableMapOf<String, Any>(
+                                        "checkInDate" to checkIn,
+                                        "checkOutDate" to checkOut,
+                                        "checkInTime" to "15:00",
+                                        "checkOutTime" to "11:00"
+                                    )
+                                    scope.launch {
+                                        viewModel.addEvent(
+                                            type = eventType,
+                                            name = eventName,
+                                            location = eventLocation,
+                                            cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                            description = description,
+                                            additionalParams = additionalParams
+                                        )
+                                        onDismiss()
+                                    }
+                                }
+                            }
+                        } else {
+                            val startTime = try {
+                                LocalTime.parse(startTimeString, timeFormatter)
+                            } catch (e: DateTimeParseException) {
+                                null
+                            }
+                            val endTime = try {
+                                LocalTime.parse(endTimeString, timeFormatter)
+                            } catch (e: DateTimeParseException) {
+                                null
+                            }
+
+                            isStartTimeError = startTime == null
+                            isEndTimeError = endTime == null
+
+                            if (startTime != null && endTime != null) {
+                                val additionalParams = mutableMapOf<String, Any>(
+                                    "startDateTime" to LocalDateTime.of(
+                                        viewModel.displayDate,
+                                        startTime
+                                    ),
+                                    "endDateTime" to LocalDateTime.of(
+                                        viewModel.displayDate,
+                                        endTime
+                                    )
+                                )
+                                when (eventType) {
+                                    "Activity" -> additionalParams["activityType"] = "tour"
+                                    "Food" -> additionalParams["mealType"] =
+                                        mealType // Use the state variable
+                                    "Transport" -> {
+                                        additionalParams["transportType"] = "train"
+                                        additionalParams["departureLocation"] = "Station A"
+                                        additionalParams["arrivalLocation"] = "Station B"
+                                    }
+                                }
+                                scope.launch {
+                                    viewModel.addEvent(
+                                        type = eventType,
+                                        name = eventName,
+                                        location = eventLocation,
+                                        cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                        description = description,
+                                        additionalParams = additionalParams
+                                    )
+
+                                    onDismiss()
+                                }
+
                             }
                         }
-                        viewModel.addEvent(
-                            type = eventType,
-                            name = eventName,
-                            location = eventLocation,
-                            cost = eventCost.toDoubleOrNull() ?: 0.0,
-                            description = description,
-                            additionalParams = additionalParams
-                        )
-                        onDismiss()
                     }
-                }) {
+                ) {
                     Text("Add")
                 }
             },
@@ -580,6 +743,139 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     keyboardController?.hide()
                     focusManager.clearFocus()
                 })
+            }
+        )
+    }
+
+    @Composable
+    fun EditAccommodationModal(accommodation: Accommodation, onDismiss: () -> Unit, viewModel: TripViewModel) {
+        // Pre-fill fields from the accommodation
+        var eventName by remember { mutableStateOf(accommodation.eventName) }
+        var eventLocation by remember { mutableStateOf(accommodation.eventLocation) }
+        var eventCost by remember { mutableStateOf(accommodation.eventCost.toString()) }
+        var description by remember { mutableStateOf(accommodation.eventDescription) }
+
+        val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        var checkInDateStr by remember { mutableStateOf(accommodation.checkInDate.format(dateFormatter)) }
+        var checkOutDateStr by remember { mutableStateOf(accommodation.checkOutDate.format(dateFormatter)) }
+        var checkInTime by remember { mutableStateOf(accommodation.checkInTime) }
+        var checkOutTime by remember { mutableStateOf(accommodation.checkOutTime) }
+
+        var isCheckInError by remember { mutableStateOf(false) }
+        var isCheckOutError by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Edit Accommodation") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = eventName,
+                        onValueChange = { eventName = it },
+                        label = { Text("Name") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = eventLocation,
+                        onValueChange = { eventLocation = it },
+                        label = { Text("Location") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkInDateStr,
+                        onValueChange = { checkInDateStr = it },
+                        label = { Text("Check-in (DD/MM/YYYY)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = isCheckInError
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkOutDateStr,
+                        onValueChange = { checkOutDateStr = it },
+                        label = { Text("Check-out (DD/MM/YYYY)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = isCheckOutError
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkInTime,
+                        onValueChange = { checkInTime = it },
+                        label = { Text("Check-in time (HH:mm)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkOutTime,
+                        onValueChange = { checkOutTime = it },
+                        label = { Text("Check-out time (HH:mm)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = eventCost,
+                        onValueChange = { eventCost = it },
+                        label = { Text("Cost") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Description") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val checkIn = try {
+                        LocalDate.parse(checkInDateStr, dateFormatter)
+                    } catch (e: DateTimeParseException) {
+                        null
+                    }
+                    val checkOut = try {
+                        LocalDate.parse(checkOutDateStr, dateFormatter)
+                    } catch (e: DateTimeParseException) {
+                        null
+                    }
+
+                    isCheckInError = checkIn == null
+                    isCheckOutError = checkOut == null
+
+                    if (checkIn != null && checkOut != null) {
+                        // Validate within trip dates
+                        val tripStart = viewModel.trip.startDate
+                        val tripEnd = viewModel.trip.endDate
+                        if (checkIn.isBefore(tripStart) || checkOut.isAfter(tripEnd) || checkOut.isBefore(checkIn)) {
+                            isCheckInError = checkIn.isBefore(tripStart) || checkOut.isBefore(checkIn)
+                            isCheckOutError = checkOut.isAfter(tripEnd) || checkOut.isBefore(checkIn)
+                        } else {
+                            val additionalParams = mutableMapOf<String, Any>(
+                                "checkInDate" to checkIn,
+                                "checkOutDate" to checkOut,
+                                "checkInTime" to checkInTime,
+                                "checkOutTime" to checkOutTime
+                            )
+
+                            // call viewModel.modifyEvent
+                            viewModel.modifyEvent(
+                                eventId = accommodation.id,
+                                name = eventName,
+                                description = description,
+                                location = eventLocation,
+                                cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                additionalParams = additionalParams
+                            )
+
+                            onDismiss()
+                        }
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         )
     }
@@ -639,22 +935,43 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun getAiSuggestionButton() {
+    fun getAiSuggestionButton(onSuggestionAdded: (Int) -> Unit) {
         val context = LocalContext.current
+        val appContext = context.applicationContext
         val coroutineScope = rememberCoroutineScope()
 
         IconButton(onClick = {
             if (viewModel.isAiEnabled()) {
-                Toast.makeText(context, "AI is thinking...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "AI is thinking...", Toast.LENGTH_SHORT).show()
 
                 coroutineScope.launch {
+                    val beforeIds = viewModel.dayEvents.map { it.id }
                     val success = viewModel.getAiSuggestion() // suspend function
-                    if (!success) {
-                        Toast.makeText(context, "AI failed... :(", Toast.LENGTH_SHORT).show()
+
+                    if (success) {
+                        // Try to find the newly added event (one whose id wasn't present before)
+                        val newEvent = viewModel.dayEvents.firstOrNull { it.id !in beforeIds }
+                        if (newEvent != null) {
+                            // Determine hour if available
+                            val hour = when (newEvent) {
+                                is Activity -> newEvent.startDateTime.hour
+                                is Transport -> newEvent.startDateTime.hour
+                                is Food -> newEvent.startDateTime.hour
+                                else -> null
+                            }
+
+                            if (hour != null) {
+                                onSuggestionAdded(hour)
+                            }
+                        }
+
+                        Toast.makeText(appContext, "AI suggestion added!", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(appContext, "AI failed... :(", Toast.LENGTH_SHORT).show()
                     }
                 }
             } else {
-                Toast.makeText(context, "AI is disabled... Check API keys", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "AI is disabled... Check API keys", Toast.LENGTH_SHORT).show()
             }
 
         }) {

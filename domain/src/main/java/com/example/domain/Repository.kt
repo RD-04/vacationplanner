@@ -1,5 +1,7 @@
 package com.example.domain
 
+import com.example.domain.ChangeType
+import com.example.domain.RealtimeListener
 import java.util.UUID
 
 interface Repository {
@@ -39,14 +41,6 @@ interface Repository {
     suspend fun close()
 
     // Realtime subscriptions
-    /**
-     * Subscribe to realtime updates for all tables.
-     * @param listener The listener to receive update callbacks
-     */
     suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener)
-
-    /**
-     * Unsubscribe from all realtime updates.
-     */
     suspend fun unsubscribeFromRealtimeUpdates()
 }

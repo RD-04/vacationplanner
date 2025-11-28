@@ -96,7 +96,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     @Composable
     fun SettingsPage() {
         var tripTitle by remember { mutableStateOf(viewModel.name) }
-        var members by remember { mutableStateOf<List<UUID>>(emptyList()) }
+        var tripOrigin by remember { mutableStateOf(viewModel.origin) }
+        var tripDestination by remember { mutableStateOf(viewModel.destination) }
+        var members by remember { mutableStateOf<List<Pair<UUID, String>>>(emptyList()) }
 
         val navigator = LocalNavigator.currentOrThrow
         // DatePicker works with epoch millis representing the selected date at UTC midnight.
@@ -105,12 +107,13 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
 
         val startState = rememberDatePickerState(initialSelectedDateMillis = startMillisInit)
         val endState = rememberDatePickerState(initialSelectedDateMillis = endMillisInit)
+        val scope = rememberCoroutineScope()
 
         LaunchedEffect(key1 = Unit) {
-            members = viewModel.members.toList()
+            members = viewModel.getMembers()
         }
 
-//        Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
             Title(
                 title = tripTitle,
                 onValueChange = { tripTitle = it }
@@ -119,35 +122,37 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             // Trip origin/destination editable fields
             Text(text = "From", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
-                value = viewModel.origin,
-                onValueChange = { viewModel.origin = it },
+                value = tripOrigin,
+                onValueChange = { tripOrigin = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(text = "To", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
-                value = viewModel.destination,
-                onValueChange = { viewModel.destination = it },
+                value = tripDestination,
+                onValueChange = { tripDestination = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
             Spacer(modifier = Modifier.height(32.dp))
             Members(members,
-                onMembersChanged = { members = viewModel.members.toList() }
+                onMembersChanged = {
+                    scope.launch {
+                        members = viewModel.getMembers()
+                    }
+                }
             )
             Spacer(modifier = Modifier.height(32.dp))
             TripDates(startState = startState, endState = endState)
             Spacer(modifier = Modifier.height(32.dp))
             TripProperties()
-            val scope = rememberCoroutineScope()
             SaveButton {
+
                 model.updateTripName(trip.id, tripTitle)
 
                 // Persist origin/destination changes
-                scope.launch {
-                    model.updateTripProperties(trip.id, viewModel.origin, viewModel.destination, viewModel.budget, viewModel.intensity)
-                }
+                model.updateTripProperties(trip.id, tripOrigin, tripDestination, viewModel.budget, viewModel.intensity)
 
                 // Persist selected dates (if any) back to model interpreting millis as UTC
                 val startMillis = startState.selectedDateMillis ?: startMillisInit
@@ -156,14 +161,14 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                 val newStart = Instant.ofEpochMilli(startMillis).atZone(ZoneOffset.UTC).toLocalDate()
                 val newEnd = Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).toLocalDate()
 
-                scope.launch {
-                    model.updateTripDates(trip.id, newStart, newEnd)
-                }
+                model.updateTripDates(trip.id, newStart, newEnd)
 
                 model.detach(viewModel)
                 navigator.pop()
             }
         }
+
+    }
 
     @Composable
     fun PageTitle() {
@@ -214,7 +219,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     }
 
     @Composable
-    fun Members(users: List<UUID>, onMembersChanged: () -> Unit) {
+    fun Members(users: List<Pair<UUID, String>>, onMembersChanged: () -> Unit) {
         val scope = rememberCoroutineScope()
 
         Column {
@@ -242,6 +247,8 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                                 if (email.isNotBlank()) {
                                     scope.launch {
                                         model.addUserToTrip(trip.id, emailCopy)
+                                        viewModel.update()
+                                        viewModel.getMembers()
                                         onMembersChanged()
                                     }
                                 }
@@ -270,11 +277,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             Spacer(modifier = Modifier.height(16.dp))
             var showRemoveId by remember { mutableStateOf<UUID?>(null) }
 
-            users.forEachIndexed { index, userId ->
-                val name = when {
-                    index == 0 -> model.user.name
-                    else -> model.getUserEmail(userId) ?: "User $userId"
-                }
+            users.forEachIndexed { index, pair ->
+                val name = pair.second
+                val userId = pair.first
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -303,7 +308,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                             scope.launch {
                                 model.removeUserFromTrip(trip.id, showRemoveId!!)
                                 showRemoveId = null
-                                viewModel.trip.users.remove(showRemoveId)
+                                viewModel.update()
                                 onMembersChanged()
                             }
                         }) { Text("Remove") }
@@ -452,7 +457,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "$",
                         checked = viewModel.budget == TripPropertyBudget.CHEAP,
-                        onChecked = { viewModel.budget = TripPropertyBudget.CHEAP }
+                        onChecked = { viewModel.updateBudgetLocal(TripPropertyBudget.CHEAP) }
                     )
                 }
 
@@ -463,7 +468,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "$$",
                         checked = viewModel.budget == TripPropertyBudget.MODERATE,
-                        onChecked = { viewModel.budget = TripPropertyBudget.MODERATE }
+                        onChecked = { viewModel.updateBudgetLocal(TripPropertyBudget.MODERATE) }
                     )
                 }
 
@@ -474,7 +479,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "$$$",
                         checked = viewModel.budget == TripPropertyBudget.EXPENSIVE,
-                        onChecked = { viewModel.budget = TripPropertyBudget.EXPENSIVE }
+                        onChecked = { viewModel.updateBudgetLocal(TripPropertyBudget.EXPENSIVE) }
                     )
                 }
             }
@@ -491,7 +496,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "Chill",
                         checked = viewModel.intensity == TripPropertyIntensity.LOW,
-                        onChecked = { viewModel.intensity = TripPropertyIntensity.LOW }
+                        onChecked = { viewModel.updateIntensityLocal(TripPropertyIntensity.LOW) }
                     )
                 }
 
@@ -502,7 +507,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "Standard",
                         checked = viewModel.intensity == TripPropertyIntensity.MEDIUM,
-                        onChecked = { viewModel.intensity = TripPropertyIntensity.MEDIUM }
+                        onChecked = { viewModel.updateIntensityLocal(TripPropertyIntensity.MEDIUM) }
                     )
                 }
 
@@ -513,7 +518,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "Intense",
                         checked = viewModel.intensity == TripPropertyIntensity.HIGH,
-                        onChecked = { viewModel.intensity = TripPropertyIntensity.HIGH }
+                        onChecked = { viewModel.updateIntensityLocal(TripPropertyIntensity.HIGH) }
                     )
                 }
             }

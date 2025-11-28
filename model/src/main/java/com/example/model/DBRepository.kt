@@ -1,33 +1,66 @@
 package com.example.model
 
-import com.example.domain.*
+import com.example.domain.ChangeType
+import com.example.domain.Event
+import com.example.domain.Accommodation
+import com.example.domain.Transport
+import com.example.domain.Activity
+import com.example.domain.Food
+import com.example.domain.RealtimeListener
+import com.example.domain.Repository
+import com.example.domain.Trip
+import com.example.domain.TripProperties
+import com.example.domain.TripPropertyIntensity
+import com.example.domain.TripPropertyBudget
+import com.example.domain.DayPlan
+import com.example.domain.User
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonPrimitive
+import java.security.Provider
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.UUID
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
-
-// Helper imports for Realtime changes
-import io.github.jan.supabase.realtime.PostgresAction
 
 /**
  * Supabase PostgreSQL repository implementation.
+ *
+ * Usage:
+ * ```
+ * val repository = DBRepository(
+ *     supabaseUrl = "https://your-project.supabase.co",
+ *     supabaseAnonKey = "your-anon-key"
+ * )
+ * repository.initialize()
+ * ```
+ *
+ * Note: The "user" table name is quoted in queries since it's a PostgreSQL reserved word.
+ *
+ * Limitations:
+ * - User.id cannot be set from database (it's val in User class)
+ * - User.username is not stored as a property in User class
+ * These should be addressed by refactoring the User domain class.
  */
 class DBRepository(
     private val supabaseUrl: String,
@@ -38,6 +71,8 @@ class DBRepository(
     private var isInitialized = false
     private var realtimeListener: RealtimeListener? = null
     private val subscriptionChannels = mutableListOf<RealtimeChannel>()
+    private val subscriptionJobs = mutableListOf<Job>()
+    private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun initialize(): Boolean {
         try {
@@ -45,6 +80,7 @@ class DBRepository(
                 supabaseUrl = supabaseUrl,
                 supabaseKey = supabaseAnonKey
             ) {
+                httpEngine = CIO.create()
                 install(Postgrest)
                 install(Auth)
                 install(Realtime)
@@ -59,7 +95,7 @@ class DBRepository(
     }
 
     override suspend fun close() {
-        unsubscribeFromRealtimeUpdates()
+        // Supabase client doesn't need explicit closing
         isInitialized = false
     }
 
@@ -68,16 +104,19 @@ class DBRepository(
 
         val tripList = supabase.from("trip").select().decodeList<TripDTO>()
         val trips = tripList.map { tripDTO ->
+
             val eventList = supabase.from("event").select(){
                 filter {
                     isIn("trip_id", listOf(tripDTO.trip_id))
                 }
+
             }.decodeList<EventDTO>()
 
             val userTripList = supabase.from("user_trip").select(){
                 filter {
                     isIn("trip_id", listOf(tripDTO.trip_id))
                 }
+
             }.decodeList<UserTripDTO>()
 
             mapTripDTOToDomain(tripDTO, userTripList, eventList)
@@ -87,7 +126,13 @@ class DBRepository(
     }
 
     override suspend fun getAllEvents() : MutableList<Event> {
-        TODO("Not done yet")
+        val eventList = supabase.from("event").select().decodeList<EventDTO>()
+        println("events: ${eventList}")
+        val events = eventList.map { eventDTO ->
+            mapEventDTOToDomain(eventDTO)
+        }
+
+        return events as MutableList<Event>
     }
 
     // ==================== USER OPERATIONS ====================
@@ -96,11 +141,12 @@ class DBRepository(
         requireInitialized()
         println(email)
         return try {
+
             val dto = supabase.from("user").select() {
-                filter {
-                    isIn("email", listOf(email))
-                }
-            }.decodeSingle<UserDTO>()
+                    filter {
+                        isIn("email", listOf(email))
+                    }
+                }.decodeSingle<UserDTO>()
 
             println(dto)
             mapUserDTOToDomain(dto)
@@ -133,24 +179,15 @@ class DBRepository(
         requireInitialized()
 
         return try {
-            println("DBRepository.signInUser: Attempting to sign in with email: $email")
             val userInfo = supabase.auth.signInWith(Email) {
                 this.email = email
                 this.password = password
             }
-            println("DBRepository.signInUser: Auth sign in successful")
 
-            val user = getUserByEmail(email)
-            if (user == null) {
-                println("DBRepository.signInUser: getUserByEmail returned null!")
-                return null
-            }
-            println("DBRepository.signInUser: Got user: ${user.id}, ${user.name}, ${user.email}")
+            val user = getUserByEmail(email)!!
             user.loggedIn = true
-            println("DBRepository.signInUser: Returning user with loggedIn=${user.loggedIn}")
             user
         } catch (e: Exception) {
-            println("DBRepository.signInUser: Exception occurred: ${e.message}")
             e.printStackTrace()
             null
         }
@@ -159,6 +196,7 @@ class DBRepository(
     override suspend fun getUserById(userId: UUID): User? {
         requireInitialized()
         return try {
+            // Note: "user" is a reserved word in PostgreSQL, but Supabase handles it
             val dto = supabase.from("user")
                 .select {
                     filter {
@@ -226,6 +264,7 @@ class DBRepository(
     override suspend fun getTripById(tripId: UUID): Trip? {
         requireInitialized()
         return try {
+            // Get trip
             val tripDTO = supabase.from("trip")
                 .select {
                     filter {
@@ -234,6 +273,7 @@ class DBRepository(
                 }
                 .decodeSingle<TripDTO>()
 
+            // Get users for this trip
             val userTripDTOs = supabase.from("user_trip")
                 .select {
                     filter {
@@ -242,6 +282,7 @@ class DBRepository(
                 }
                 .decodeList<UserTripDTO>()
 
+            // Get events for this trip (events now have trip_id directly)
             val eventDTOs = supabase.from("event")
                 .select {
                     filter {
@@ -260,6 +301,7 @@ class DBRepository(
     override suspend fun getTripsByUserId(userId: UUID): MutableList<Trip> {
         requireInitialized()
         return try {
+            // Get user_trip associations
             val userTripDTOs = supabase.from("user_trip")
                 .select {
                     filter {
@@ -272,6 +314,7 @@ class DBRepository(
 
             val tripIds = userTripDTOs.map { UUID.fromString(it.trip_id) }
 
+            // Get all trips
             val trips = tripIds.mapNotNull { tripId ->
                 getTripById(tripId)
             }
@@ -286,10 +329,12 @@ class DBRepository(
     override suspend fun saveTrip(trip: Trip): Boolean {
         requireInitialized()
         return try {
+            // Save trip
             val tripDTO = mapTripDomainToDTO(trip)
             supabase.from("trip")
                 .insert(tripDTO)
 
+            // Save user_trip associations (composite key, no user_trip_id)
             println("here: ${trip.users}")
             for (userId in trip.users) {
                 println(userId)
@@ -301,6 +346,13 @@ class DBRepository(
                 supabase.from("user_trip")
                     .insert(userTripDTO)
             }
+
+
+
+            // Note: Events are now linked to trips via event.trip_id
+            // Day plans (date associations) are not stored in the new schema
+            // Events will need to be saved separately with their trip_id set
+
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -311,6 +363,7 @@ class DBRepository(
     override suspend fun updateTrip(trip: Trip): Boolean {
         requireInitialized()
         return try {
+            // Update trip
             val tripDTO = mapTripDomainToDTO(trip)
             supabase.from("trip")
                 .update(tripDTO) {
@@ -320,7 +373,7 @@ class DBRepository(
                 }.decodeSingle<TripDTO>()
 
             println(tripDTO)
-
+            // Update user_trip associations (delete old, insert new) TODO: Unsure about this
             supabase.from("user_trip")
                 .delete {
                     filter {
@@ -337,6 +390,10 @@ class DBRepository(
                 supabase.from("user_trip")
                     .insert(userTripDTO)
             }
+
+            // Note: Events are now linked to trips via event.trip_id
+            // Day plans (date associations) are not stored in the new schema
+
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -348,6 +405,7 @@ class DBRepository(
         requireInitialized()
         println("reached here $tripId")
         return try {
+            // Delete events for this trip (cascade should handle this, but being explicit)
             supabase.from("event")
                 .delete {
                     filter {
@@ -355,6 +413,7 @@ class DBRepository(
                     }
                 }
 
+            // Delete user_trip associations
             supabase.from("user_trip")
                 .delete {
                     filter {
@@ -362,12 +421,14 @@ class DBRepository(
                     }
                 }
 
+            // Delete trip
             supabase.from("trip")
                 .delete {
                     filter {
                         isIn("trip_id", listOf(tripId.toString()))
                     }
                 }
+
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -378,6 +439,7 @@ class DBRepository(
     override suspend fun addUserToTrip(tripId: UUID, userEmail: String): Boolean {
         requireInitialized()
         return try {
+            // Get user id from email
             val user = getUserByEmail(userEmail)!!
 
             val dto = UserTripDTO(
@@ -388,6 +450,7 @@ class DBRepository(
 
             supabase.from("user_trip")
                 .insert(dto)
+
             true
         } catch (e: Exception) {
             println("Here???")
@@ -399,6 +462,8 @@ class DBRepository(
     override suspend fun removeUserToTrip(tripId: UUID, userId: UUID): Boolean {
         requireInitialized()
         return try {
+            // Get user id from email
+
             supabase.from("user_trip")
                 .delete {
                     filter {
@@ -408,6 +473,7 @@ class DBRepository(
                         }
                     }
                 }
+
             true
         } catch (e: Exception) {
             println("remove user failed")
@@ -422,6 +488,7 @@ class DBRepository(
     override suspend fun getEventById(eventId: UUID): Event? {
         requireInitialized()
         return try {
+            // Get base event
             val eventDTO = supabase.from("event")
                 .select {
                     filter {
@@ -430,6 +497,7 @@ class DBRepository(
                 }
                 .decodeSingle<EventDTO>()
 
+            // Get subtype based on event_type
             when (eventDTO.event_type) {
                 "accommodation" -> {
                     val accommodationDTO = supabase.from("accommodation_event")
@@ -460,6 +528,7 @@ class DBRepository(
                         }
                         .decodeSingle<ActivityEventDTO>()
 
+                    // Get participants (activity_id is now event_id)
                     val participantDTOs = supabase.from("activity_participant")
                         .select {
                             filter {
@@ -491,6 +560,7 @@ class DBRepository(
     override suspend fun getEventsByTripId(tripId: UUID): List<Event> {
         requireInitialized()
         return try {
+            // Get events directly (events now have trip_id)
             val eventDTOs = supabase.from("event")
                 .select {
                     filter {
@@ -501,9 +571,11 @@ class DBRepository(
 
             if (eventDTOs.isEmpty()) return emptyList()
 
+            // Get all events with their subtypes
             val events = eventDTOs.mapNotNull { eventDTO ->
                 getEventById(UUID.fromString(eventDTO.event_id))
             }
+
             events
         } catch (e: Exception) {
             e.printStackTrace()
@@ -512,12 +584,16 @@ class DBRepository(
     }
 
     override suspend fun saveEvent(event: Event, tripId: UUID): Boolean {
+        println("EVENT TYPE1: ${event::class}")
         requireInitialized()
         return try {
+            // Save base event (with trip_id)
             val eventDTO = mapEventDomainToDTO(event, tripId)
             supabase.from("event")
                 .insert(eventDTO)
 
+            println("EVENT TYPE: ${event::class}")
+            // Save subtype
             when (event) {
                 is Accommodation -> {
                     val accommodationDTO = mapAccommodationDomainToDTO(event)
@@ -534,9 +610,10 @@ class DBRepository(
                     supabase.from("activity_event")
                         .insert(activityDTO)
 
+                    // Save participants (composite key, no activity_participant_id)
                     for (participantId in event.participants) {
                         val participantDTO = ActivityParticipantDTO(
-                            activity_id = event.id.toString(),
+                            activity_id = event.id.toString(), // activity_id is event_id
                             user_id = participantId.toString()
                         )
                         supabase.from("activity_participant")
@@ -549,8 +626,10 @@ class DBRepository(
                         .insert(foodDTO)
                 }
             }
+
             true
         } catch (e: Exception) {
+            println("AHHH ${e.toString()}")
             e.printStackTrace()
             false
         }
@@ -559,6 +638,7 @@ class DBRepository(
     override suspend fun updateEvent(event: Event): Boolean {
         requireInitialized()
         return try {
+            // Get existing event to get trip_id
             val existingEventDTO = supabase.from("event")
                 .select {
                     filter {
@@ -567,6 +647,7 @@ class DBRepository(
                 }
                 .decodeSingle<EventDTO>()
 
+            // Update base event (preserve trip_id)
             val eventDTO = mapEventDomainToDTO(event, UUID.fromString(existingEventDTO.trip_id))
             supabase.from("event")
                 .update(eventDTO) {
@@ -575,6 +656,7 @@ class DBRepository(
                     }
                 }
 
+            // Update subtype
             when (event) {
                 is Accommodation -> {
                     val accommodationDTO = mapAccommodationDomainToDTO(event)
@@ -603,16 +685,17 @@ class DBRepository(
                             }
                         }
 
+                    // Update participants (delete old, insert new)
                     supabase.from("activity_participant")
                         .delete {
                             filter {
-                                eq("activity_id", event.id.toString())
+                                eq("activity_id", event.id.toString()) // activity_id is event_id
                             }
                         }
 
                     for (participantId in event.participants) {
                         val participantDTO = ActivityParticipantDTO(
-                            activity_id = event.id.toString(),
+                            activity_id = event.id.toString(), // activity_id is event_id
                             user_id = participantId.toString()
                         )
                         supabase.from("activity_participant")
@@ -629,6 +712,7 @@ class DBRepository(
                         }
                 }
             }
+
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -639,6 +723,7 @@ class DBRepository(
     override suspend fun deleteEvent(eventId: UUID): Boolean {
         requireInitialized()
         return try {
+            // Get event type first to know which subtype to delete
             val eventDTO = supabase.from("event")
                 .select {
                     filter {
@@ -647,6 +732,7 @@ class DBRepository(
                 }
                 .decodeSingle<EventDTO>()
 
+            // Delete subtype first
             when (eventDTO.event_type) {
                 "accommodation" -> {
                     supabase.from("accommodation_event")
@@ -665,12 +751,15 @@ class DBRepository(
                         }
                 }
                 "activity" -> {
+                    // Delete participants (activity_id is event_id)
                     supabase.from("activity_participant")
                         .delete {
                             filter {
                                 eq("activity_id", eventId.toString())
                             }
                         }
+
+                    // Delete activity
                     supabase.from("activity_event")
                         .delete {
                             filter {
@@ -688,12 +777,14 @@ class DBRepository(
                 }
             }
 
+            // Delete base event (cascade will handle subtypes)
             supabase.from("event")
                 .delete {
                     filter {
                         eq("event_id", eventId.toString())
                     }
                 }
+
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -704,13 +795,22 @@ class DBRepository(
     // ==================== MAPPING FUNCTIONS ====================
 
     private fun mapUserDTOToDomain(dto: UserDTO): User {
-        val user = User(UUID.fromString(dto.user_id), dto.name, dto.email)
+        // Note: User class has id as val, so we cannot set it from database
+        // This is a limitation - User class should be refactored to allow setting id
+        // For now, we create a new User (no username in new schema, using email as identifier)
+        // The id will be randomly generated, which doesn't match the database
+        // TODO: Refactor User class to allow setting id from database
+        val user = User(UUID.fromString(dto.user_id), dto.name, dto.email) // Using email as username placeholder
         user.name = dto.name
+        // Note: user.id cannot be set as it's val and generated in constructor
         return user
     }
 
     private fun mapUserDomainToDTO(user: User): UserDTO {
-        val email = user.email
+        // Note: User class doesn't expose email as a property
+        // We'll need to store email separately or refactor User class
+        // For now, we'll use a placeholder - this should be fixed by refactoring User
+        val email = user.email // Placeholder - should be actual email
 
         return UserDTO(
             user_id = user.id.toString(),
@@ -719,19 +819,21 @@ class DBRepository(
         )
     }
 
-    private fun mapTripDTOToDomain(
+    private suspend fun mapTripDTOToDomain(
         tripDTO: TripDTO,
         userTripDTOs: List<UserTripDTO>,
         eventDTOs: List<EventDTO>
     ): Trip {
+        // Find primary user (owner) or use first user
         val primaryUserId = userTripDTOs.firstOrNull { it.role == "owner" }?.user_id
             ?: userTripDTOs.firstOrNull()?.user_id
             ?: throw IllegalStateException("Trip must have at least one user")
 
+        // The new TripDTO does not contain TripProperties, so create a default one.
         val tripProperties = TripProperties(
-            price = tripDTO.price,
-            destination = tripDTO.destination,
-            intensity = TripPropertyIntensity.MEDIUM
+            price = tripDTO.price, // Or some other default
+            destination = tripDTO.destination, // Using destination as the location
+            intensity = TripPropertyIntensity.MEDIUM // Or some other default
         )
 
         val trip = Trip(
@@ -742,9 +844,60 @@ class DBRepository(
             tripProperties = tripProperties
         )
 
+        for (eventDTO in eventDTOs) {
+            val event = mapEventDTOToDomain(eventDTO)
+            val timeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-DD HH:mm:ss")
+
+            when (event) {
+                is Transport -> {
+                    val date = event.startDateTime.toLocalDate()
+                    if (date !in trip.dayPlans){
+                        trip.dayPlans[date] = DayPlan(date)
+                    }
+
+                    trip.dayPlans[date]?.events?.add(event.eventId)
+                }
+                is Activity -> {
+                    val date = event.startDateTime.toLocalDate()
+                    if (date !in trip.dayPlans) {
+                        trip.dayPlans[date] = DayPlan(date)
+                    }
+
+                    trip.dayPlans[date]?.events?.add(event.eventId)
+                }
+                is Food -> {
+                    val date = event.startDateTime.toLocalDate()
+                    if (date !in trip.dayPlans) {
+                        trip.dayPlans[date] = DayPlan(date)
+                    }
+                    trip.dayPlans[date]?.events?.add(event.eventId)
+                }
+                is Accommodation -> {
+                    val startdate = event.checkInDate
+                    val enddate = event.checkOutDate
+                    var d = startdate
+                    while (!d.isAfter(enddate)) {
+                        if (d !in trip.dayPlans) {
+                            trip.dayPlans[d] = DayPlan(d)
+                        }
+                        trip.dayPlans[d]?.events?.add(event.eventId)
+                        d = d.plusDays(1)
+                    }
+                }
+            }
+
+        }
+
+        // Set id from database (Trip.id is var, so we can set it)
         trip.id = UUID.fromString(tripDTO.trip_id)
+
+        // Add users
         trip.users.clear()
         trip.users.addAll(userTripDTOs.map { UUID.fromString(it.user_id) })
+
+        // Note: Day plans (date associations) are not stored in the new schema
+        // Events are linked to trips via event.trip_id, but dates are not stored
+        // This is a limitation - day plans cannot be fully reconstructed from the database
 
         return trip
     }
@@ -756,13 +909,57 @@ class DBRepository(
             price = trip.tripProperties.price,
             start_date = trip.startDate.toString(),
             end_date = trip.endDate.toString(),
-            origin = trip.tripProperties.origin,
-            destination = trip.tripProperties.destination
+            origin = trip.tripProperties.origin, // Or some other sensible default
+            destination = trip.tripProperties.destination // Or some other sensible default
         )
     }
 
-    private fun mapEventDTOToDomain(eventDTO: EventDTO): Event {
-        throw UnsupportedOperationException("Use specific subtype mapping functions")
+    private suspend fun mapEventDTOToDomain(eventDTO: EventDTO): Event {
+        // This is a helper that won't be used directly since we need subtype info
+        when (eventDTO.event_type) {
+            "accommodation" -> {
+                val aDTO = supabase.from("accommodation_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<AccommodationEventDTO>()
+                return mapAccommodationDTOToDomain(eventDTO, aDTO)
+            }
+            "transport" -> {
+                val tDTO = supabase.from("transport_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<TransportEventDTO>()
+                return mapTransportDTOToDomain(eventDTO, tDTO)
+            }
+            "activity" -> {
+                val aDTO = supabase.from("activity_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<ActivityEventDTO>()
+
+                val participantDTOs = supabase.from("activity_participant").select {
+                    filter {
+                        isIn("activity_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeList<ActivityParticipantDTO>()
+                return mapActivityDTOToDomain(eventDTO, aDTO, participantDTOs)
+            }
+            "food" -> {
+                val fDTO = supabase.from("food_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<FoodEventDTO>()
+
+                return mapFoodDTOToDomain(eventDTO, fDTO)
+            }
+            else -> {
+                throw UnsupportedOperationException("Unsupported event type")
+            }
+        }
     }
 
     private fun mapEventDomainToDTO(event: Event, tripId: UUID): EventDTO {
@@ -789,20 +986,26 @@ class DBRepository(
         eventDTO: EventDTO,
         accommodationDTO: AccommodationEventDTO
     ): Accommodation {
-        val tripDTO = try {
-            supabase.from("trip").select {
-                filter {
-                    eq("trip_id", eventDTO.trip_id)
-                }
-            }
-                .decodeSingle<TripDTO>()
-        } catch (e: Exception) {
-            null
-        }
+        // Note: Schema doesn't store check_in_date/check_out_date in accommodation_event
+        // We need to get trip dates as a workaround
+        // TODO: This is a limitation - accommodation dates should be stored in the schema
+//        val tripDTO = try {
+//            supabase.from("trip").select {
+//                    filter {
+//                        eq("trip_id", eventDTO.trip_id)
+//                    }
+//                }
+//                .decodeSingle<TripDTO>()
+//        } catch (e: Exception) {
+//            null
+//        }
 
-        val checkInDate = tripDTO?.let { LocalDate.parse(it.start_date) } ?: LocalDate.now()
-        val checkOutDate = tripDTO?.let { LocalDate.parse(it.end_date) } ?: checkInDate.plusDays(1)
+//         Use trip start/end dates as fallback, or use today/tomorrow
+//        val checkInDate = tripDTO?.let { LocalDate.parse(it.start_date) } ?: LocalDate.now()
+//        val checkOutDate = tripDTO?.let { LocalDate.parse(it.end_date) } ?: checkInDate.plusDays(1)
 
+        val checkInDate = LocalDate.parse(accommodationDTO.check_in_date)
+        val checkOutDate = LocalDate.parse(accommodationDTO.check_out_date)
         return Accommodation(
             eventId = UUID.fromString(eventDTO.event_id),
             eventName = eventDTO.name,
@@ -820,9 +1023,12 @@ class DBRepository(
 
     private fun mapAccommodationDomainToDTO(event: Accommodation): AccommodationEventDTO {
         return AccommodationEventDTO(
-            event_id = event.id.toString(),
+            event_id = event.id.toString(), // event_id is primary key
             check_in_time = event.checkInTime,
-            check_out_time = event.checkOutTime
+            check_out_time = event.checkOutTime,
+            check_in_date = event.checkInDate.toString(),
+            check_out_date = event.checkOutDate.toString()
+            // Note: check_in_date and check_out_date are not stored in schema
         )
     }
 
@@ -848,7 +1054,7 @@ class DBRepository(
 
     private fun mapTransportDomainToDTO(event: Transport): TransportEventDTO {
         return TransportEventDTO(
-            event_id = event.id.toString(),
+            event_id = event.id.toString(), // event_id is primary key
             start_date_time = event.startDateTime.toString(),
             end_date_time = event.endDateTime.toString(),
             transport_type = event.transportType,
@@ -880,7 +1086,7 @@ class DBRepository(
 
     private fun mapActivityDomainToDTO(event: Activity): ActivityEventDTO {
         return ActivityEventDTO(
-            event_id = event.id.toString(),
+            event_id = event.id.toString(), // event_id is primary key
             start_date_time = event.startDateTime.toString(),
             end_date_time = event.endDateTime.toString(),
             activity_type = event.activityType,
@@ -908,71 +1114,43 @@ class DBRepository(
 
     private fun mapFoodDomainToDTO(event: Food): FoodEventDTO {
         return FoodEventDTO(
-            event_id = event.id.toString(),
+            event_id = event.id.toString(), // event_id is primary key
             start_date_time = event.startDateTime.toString(),
             end_date_time = event.endDateTime.toString(),
             meal_type = event.mealType
         )
     }
 
-    // ==================== REALTIME SUBSCRIPTIONS ====================
+    // ==================== REALTIME UPDATES ====================
 
     override suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener) {
         requireInitialized()
-
-        println("DBRepository.subscribeToRealtimeUpdates: Starting subscription setup")
-        println("DBRepository.subscribeToRealtimeUpdates: Setting realtimeListener to: ${listener::class.simpleName}")
-        
-        // Unsubscribe first (this will clear the old listener)
+        println("DBRepository: subscribeToRealtimeUpdates invoked")
         unsubscribeFromRealtimeUpdates()
-        
-        // Now set the new listener AFTER unsubscribe
         realtimeListener = listener
-        println("DBRepository.subscribeToRealtimeUpdates: realtimeListener is now: ${if (realtimeListener == null) "NULL" else "SET"}")
+        println("DBRepository: realtimeListener set")
 
-        // Launch subscriptions in separate coroutines so they don't block
-        // Each collect() call runs indefinitely, so we need to launch them asynchronously
-        println("DBRepository.subscribeToRealtimeUpdates: Launching subscription coroutines")
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching user table subscription")
-            subscribeToUserTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching trip table subscription")
-            subscribeToTripTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching event table subscription")
-            subscribeToEventTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching user_trip table subscription")
-            subscribeToUserTripTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching accommodation_event table subscription")
-            subscribeToAccommodationEventTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching transport_event table subscription")
-            subscribeToTransportEventTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching activity_event table subscription")
-            subscribeToActivityEventTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching food_event table subscription")
-            subscribeToFoodEventTable()
-        }
-        GlobalScope.launch {
-            println("DBRepository.subscribeToRealtimeUpdates: Launching activity_participant table subscription")
-            subscribeToActivityParticipantTable()
-        }
-        println("DBRepository.subscribeToRealtimeUpdates: All subscription coroutines launched")
+        subscriptionJobs += listOf(
+            // Trip details (name/dates/properties)
+            GlobalScope.launch { subscribeToTripTable() },
+            // Event-level changes
+            GlobalScope.launch { subscribeToEventTable() },
+            GlobalScope.launch { subscribeToEventDetailTable("accommodation_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("transport_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("activity_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("food_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("activity_participant", "activity_id") }
+        )
+        println("DBRepository: launched ${subscriptionJobs.size} realtime jobs")
     }
 
     override suspend fun unsubscribeFromRealtimeUpdates() {
+        println("DBRepository: unsubscribeFromRealtimeUpdates called")
+        subscriptionJobs.forEach { job ->
+            job.cancel()
+        }
+        subscriptionJobs.clear()
+
         subscriptionChannels.forEach { channel ->
             try {
                 channel.unsubscribe()
@@ -984,111 +1162,19 @@ class DBRepository(
         realtimeListener = null
     }
 
-    private suspend fun subscribeToUserTable() {
-        try {
-            val channel = supabase.channel("user_changes")
-            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "user"
-            }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Update -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    val userDTO = Json.decodeFromString<UserDTO>(recordJson)
-                    val user = mapUserDTOToDomain(userDTO)
-
-                    when (action) {
-                        is PostgresAction.Insert -> realtimeListener?.onUserChanged(ChangeType.INSERT, user)
-                        is PostgresAction.Update -> realtimeListener?.onUserChanged(ChangeType.UPDATE, user)
-                        is PostgresAction.Delete -> realtimeListener?.onUserChanged(ChangeType.DELETE, user)
-                        else -> {}
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-            // Note: collect() runs indefinitely, so code after it never executes
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
     private suspend fun subscribeToTripTable() {
         try {
-            println("DBRepository: Setting up trip table subscription")
             val channel = supabase.channel("trip_changes")
+            subscriptionChannels.add(channel)
             val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
                 table = "trip"
             }
-            println("DBRepository: Subscribing to trip channel")
             channel.subscribe()
-            subscriptionChannels.add(channel)
-            println("DBRepository: Trip channel subscribed, starting to collect changes")
-            
-            // collect() runs indefinitely, so this will never return
+            println("DBRepository: subscribed to trip table realtime channel")
             changeFlow.collect { action ->
-                try {
-                    println("DBRepository: Received trip change action: ${action::class.simpleName}")
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Update -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> {
-                            println("DBRepository: Unknown action type, skipping")
-                            return@collect
-                        }
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    println("DBRepository: Parsed record JSON")
-
-                    when (action) {
-                        is PostgresAction.Insert, is PostgresAction.Update -> {
-                            val tripDTO = Json.decodeFromString<TripDTO>(recordJson)
-                            val tripId = UUID.fromString(tripDTO.trip_id)
-                            println("DBRepository: Trip UPDATE received for tripId: $tripId")
-                            val trip = getTripById(tripId)
-                            if (trip == null) {
-                                println("DBRepository: getTripById returned null for tripId: $tripId")
-                            } else {
-                                println("DBRepository: Got trip ${trip.id}, name=${trip.name}, startDate=${trip.startDate}, endDate=${trip.endDate}")
-                            }
-                            val changeType = if (action is PostgresAction.Insert) ChangeType.INSERT else ChangeType.UPDATE
-                            println("DBRepository: Calling onTripChanged with changeType=$changeType")
-                            println("DBRepository: realtimeListener is ${if (realtimeListener == null) "NULL" else "SET"}")
-                            realtimeListener?.onTripChanged(changeType, trip)
-                            println("DBRepository: onTripChanged call completed")
-                        }
-                        is PostgresAction.Delete -> {
-                            val tripDTO = Json.decodeFromString<TripDTO>(recordJson)
-                            // We construct a partial trip object just for ID reference or basic info
-                            val tripProperties = TripProperties(
-                                price = tripDTO.price,
-                                destination = tripDTO.destination,
-                                intensity = TripPropertyIntensity.MEDIUM
-                            )
-                            val trip = Trip(
-                                name = tripDTO.name,
-                                primaryUserId = UUID.randomUUID(), // Placeholder
-                                startDate = LocalDate.parse(tripDTO.start_date),
-                                endDate = LocalDate.parse(tripDTO.end_date),
-                                tripProperties = tripProperties
-                            )
-                            trip.id = UUID.fromString(tripDTO.trip_id)
-                            realtimeListener?.onTripChanged(ChangeType.DELETE, trip)
-                        }
-                        else -> {}
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+                println("DBRepository: trip table change -> ${action::class.simpleName}")
+                handleTripChange(action)
             }
-            channel.subscribe()
-            subscriptionChannels.add(channel)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -1097,244 +1183,137 @@ class DBRepository(
     private suspend fun subscribeToEventTable() {
         try {
             val channel = supabase.channel("event_changes")
+            subscriptionChannels.add(channel)
             val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
                 table = "event"
             }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Update -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-
-                    when (action) {
-                        is PostgresAction.Insert, is PostgresAction.Update -> {
-                            val eventDTO = Json.decodeFromString<EventDTO>(recordJson)
-                            val eventId = UUID.fromString(eventDTO.event_id)
-                            val event = getEventById(eventId)
-                            val changeType = if (action is PostgresAction.Insert) ChangeType.INSERT else ChangeType.UPDATE
-                            realtimeListener?.onEventChanged(changeType, event)
-                        }
-                        is PostgresAction.Delete -> {
-                            realtimeListener?.onEventChanged(ChangeType.DELETE, null)
-                        }
-                        else -> {}
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
             channel.subscribe()
-            subscriptionChannels.add(channel)
+            println("DBRepository: subscribed to event table realtime channel")
+            changeFlow.collect { action ->
+                println("DBRepository: event table change -> ${action::class.simpleName}")
+                handleEventChange(action)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    private suspend fun subscribeToUserTripTable() {
+    private suspend fun subscribeToEventDetailTable(tableName: String, eventIdColumn: String) {
         try {
-            val channel = supabase.channel("user_trip_changes")
+            val channel = supabase.channel("${tableName}_changes")
+            subscriptionChannels.add(channel)
             val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "user_trip"
-            }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    val userTripDTO = Json.decodeFromString<UserTripDTO>(recordJson)
-                    val tripId = UUID.fromString(userTripDTO.trip_id)
-                    val userId = UUID.fromString(userTripDTO.user_id)
-
-                    val changeType = if (action is PostgresAction.Insert) ChangeType.INSERT else ChangeType.DELETE
-                    realtimeListener?.onUserTripChanged(changeType, tripId, userId)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+                table = tableName
             }
             channel.subscribe()
-            subscriptionChannels.add(channel)
+            println("DBRepository: subscribed to $tableName realtime channel")
+            changeFlow.collect { action ->
+                println("DBRepository: $tableName change -> ${action::class.simpleName}")
+                handleEventDetailChange(action, eventIdColumn)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    private suspend fun subscribeToAccommodationEventTable() {
-        try {
-            val channel = supabase.channel("accommodation_event_changes")
-            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "accommodation_event"
-            }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Update -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    val dto = Json.decodeFromString<AccommodationEventDTO>(recordJson)
-                    val eventId = UUID.fromString(dto.event_id)
+    private suspend fun handleEventChange(action: PostgresAction) {
+        val record = when (action) {
+            is PostgresAction.Insert -> action.record
+            is PostgresAction.Update -> action.record
+            is PostgresAction.Delete -> action.oldRecord
+            else -> null
+        } ?: return
 
-                    val changeType = when (action) {
-                        is PostgresAction.Insert -> ChangeType.INSERT
-                        is PostgresAction.Update -> ChangeType.UPDATE
-                        is PostgresAction.Delete -> ChangeType.DELETE
-                        else -> return@collect
-                    }
-                    realtimeListener?.onAccommodationEventChanged(changeType, eventId)
-                } catch (e: Exception) {
-                    e.printStackTrace()
+        val recordJson = Json.encodeToString(JsonObject.serializer(), record)
+        try {
+            when (action) {
+                is PostgresAction.Insert, is PostgresAction.Update -> {
+                    val eventDTO = Json.decodeFromString<EventDTO>(recordJson)
+                    val eventId = UUID.fromString(eventDTO.event_id)
+                    println("DBRepository: handleEventChange -> ${action::class.simpleName} id=$eventId")
+                    val event = getEventById(eventId)
+                    val changeType = if (action is PostgresAction.Insert) ChangeType.INSERT else ChangeType.UPDATE
+                    println("DBRepository: forwarding event change $changeType for $eventId to listener (event null? ${event == null})")
+                    realtimeListener?.onEventChanged(changeType, event)
+                }
+                is PostgresAction.Delete -> {
+                    println("DBRepository: handleEventChange -> DELETE")
+                    realtimeListener?.onEventChanged(ChangeType.DELETE, null)
+                }
+                else -> {
+                    println("DBRepository: handleEventChange -> ignored action ${action::class.simpleName}")
                 }
             }
-            channel.subscribe()
-            subscriptionChannels.add(channel)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    private suspend fun subscribeToTransportEventTable() {
-        try {
-            val channel = supabase.channel("transport_event_changes")
-            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "transport_event"
-            }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Update -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    val dto = Json.decodeFromString<TransportEventDTO>(recordJson)
-                    val eventId = UUID.fromString(dto.event_id)
+    private suspend fun handleEventDetailChange(action: PostgresAction, eventIdColumn: String) {
+        val record = when (action) {
+            is PostgresAction.Insert -> action.record
+            is PostgresAction.Update -> action.record
+            is PostgresAction.Delete -> action.oldRecord
+            else -> null
+        } ?: return
 
-                    val changeType = when (action) {
-                        is PostgresAction.Insert -> ChangeType.INSERT
-                        is PostgresAction.Update -> ChangeType.UPDATE
-                        is PostgresAction.Delete -> ChangeType.DELETE
-                        else -> return@collect
-                    }
-                    realtimeListener?.onTransportEventChanged(changeType, eventId)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-            channel.subscribe()
-            subscriptionChannels.add(channel)
+        val eventIdValue = record[eventIdColumn]?.jsonPrimitive?.content ?: return
+        val eventId = try {
+            UUID.fromString(eventIdValue)
+        } catch (e: Exception) {
+            return
+        }
+        println("DBRepository: detail table change -> ${action::class.simpleName} eventId=$eventId")
+
+        try {
+            val event = getEventById(eventId)
+            println("DBRepository: detail change resolved event null? ${event == null}")
+            // Detail changes always treated as updates to the parent event
+            realtimeListener?.onEventChanged(ChangeType.UPDATE, event)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    private suspend fun subscribeToActivityEventTable() {
+    private suspend fun handleTripChange(action: PostgresAction) {
+        val record = when (action) {
+            is PostgresAction.Insert -> action.record
+            is PostgresAction.Update -> action.record
+            is PostgresAction.Delete -> action.oldRecord
+            else -> null
+        } ?: return
+
+        val recordJson = Json.encodeToString(JsonObject.serializer(), record)
         try {
-            val channel = supabase.channel("activity_event_changes")
-            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "activity_event"
+            val tripDTO = Json.decodeFromString<TripDTO>(recordJson)
+            val tripId = UUID.fromString(tripDTO.trip_id)
+            val changeType = when (action) {
+                is PostgresAction.Insert -> ChangeType.INSERT
+                is PostgresAction.Update -> ChangeType.UPDATE
+                is PostgresAction.Delete -> ChangeType.DELETE
+                else -> return
             }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Update -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    val dto = Json.decodeFromString<ActivityEventDTO>(recordJson)
-                    val eventId = UUID.fromString(dto.event_id)
 
-                    val changeType = when (action) {
-                        is PostgresAction.Insert -> ChangeType.INSERT
-                        is PostgresAction.Update -> ChangeType.UPDATE
-                        is PostgresAction.Delete -> ChangeType.DELETE
-                        else -> return@collect
-                    }
-                    realtimeListener?.onActivityEventChanged(changeType, eventId)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+            val trip: Trip? = if (changeType != ChangeType.DELETE) {
+                // Re-fetch full trip with users/events so UI has consistent data
+                getTripById(tripId)
+            } else {
+                val props = TripProperties(
+                    price = tripDTO.price,
+                    destination = tripDTO.destination,
+                    intensity = TripPropertyIntensity.MEDIUM
+                )
+                Trip(
+                    name = tripDTO.name,
+                    primaryUserId = UUID.randomUUID(),
+                    startDate = LocalDate.parse(tripDTO.start_date),
+                    endDate = LocalDate.parse(tripDTO.end_date),
+                    tripProperties = props
+                ).also { it.id = tripId }
             }
-            channel.subscribe()
-            subscriptionChannels.add(channel)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
 
-    private suspend fun subscribeToFoodEventTable() {
-        try {
-            val channel = supabase.channel("food_event_changes")
-            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "food_event"
-            }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Update -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    val dto = Json.decodeFromString<FoodEventDTO>(recordJson)
-                    val eventId = UUID.fromString(dto.event_id)
-
-                    val changeType = when (action) {
-                        is PostgresAction.Insert -> ChangeType.INSERT
-                        is PostgresAction.Update -> ChangeType.UPDATE
-                        is PostgresAction.Delete -> ChangeType.DELETE
-                        else -> return@collect
-                    }
-                    realtimeListener?.onFoodEventChanged(changeType, eventId)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-            channel.subscribe()
-            subscriptionChannels.add(channel)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    private suspend fun subscribeToActivityParticipantTable() {
-        try {
-            val channel = supabase.channel("activity_participant_changes")
-            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                table = "activity_participant"
-            }
-            changeFlow.collect { action ->
-                try {
-                    val record = when (action) {
-                        is PostgresAction.Insert -> action.record
-                        is PostgresAction.Delete -> action.oldRecord
-                        else -> return@collect
-                    }
-                    val recordJson = Json.encodeToString(JsonObject.serializer(), record)
-                    val dto = Json.decodeFromString<ActivityParticipantDTO>(recordJson)
-                    val activityId = UUID.fromString(dto.activity_id)
-                    val userId = UUID.fromString(dto.user_id)
-
-                    val changeType = if (action is PostgresAction.Insert) ChangeType.INSERT else ChangeType.DELETE
-                    realtimeListener?.onActivityParticipantChanged(changeType, activityId, userId)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-            channel.subscribe()
-            subscriptionChannels.add(channel)
+            println("DBRepository: handleTripChange -> $changeType tripId=$tripId (trip null? ${trip == null})")
+            realtimeListener?.onTripChanged(changeType, trip)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -1344,5 +1323,6 @@ class DBRepository(
         if (!isInitialized) {
             throw IllegalStateException("Database repository not initialized. Call initialize() first.")
         }
+        println("reach init")
     }
 }

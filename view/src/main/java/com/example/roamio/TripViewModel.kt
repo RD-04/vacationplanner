@@ -80,7 +80,7 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
         }
     }
 
-    fun addEvent(
+    suspend fun addEvent(
         type: String,
         name: String,
         description: String,
@@ -106,6 +106,48 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
 
     fun deleteEvent(eventId: UUID) {
         model.deleteEvent(trip.id, eventId, displayDate)
+    }
+
+    fun modifyEvent(
+        eventId: UUID,
+        name: String,
+        description: String,
+        location: String,
+        cost: Double,
+        isBooked: Boolean = false,
+        additionalParams: Map<String, Any>
+    ) {
+        model.modifyEvent(
+            trip.id,
+            eventId,
+            name,
+            description,
+            location,
+            cost,
+            isBooked,
+            "confirmed",
+            additionalParams
+        )
+
+        // If the modified event is an accommodation, ensure the trip's dayPlans reflect the new date range
+        val modified = model.getEvent(eventId)
+        if (modified is com.example.domain.Accommodation) {
+            // remove references from all days
+            val toRemove = trip.dayPlans.keys.toList()
+            for (d in toRemove) {
+                trip.removeEventFromTrip(eventId, d)
+            }
+
+            // attach to each day in the new range (inclusive)
+            var d = modified.checkInDate
+            while (!d.isAfter(modified.checkOutDate)) {
+                trip.addEventToTrip(eventId, d)
+                d = d.plusDays(1)
+            }
+        }
+
+        // Notify subscribers so views update
+        model.notifySubscribers()
     }
 
     override fun update() {

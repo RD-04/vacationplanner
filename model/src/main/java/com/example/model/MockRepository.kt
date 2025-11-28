@@ -325,35 +325,26 @@ class MockRepository : Repository {
         usersByEmail.clear()
         userPasswords.clear()
     }
-    
+
     // Realtime subscriptions
     override suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener) {
         requireInitialized()
         realtimeListener = listener
     }
-    
+
     override suspend fun unsubscribeFromRealtimeUpdates() {
         realtimeListener = null
     }
-    
-    // Helper methods for testing - manually trigger realtime callbacks
-    /**
-     * Manually trigger a trip update callback for testing purposes.
-     */
+
+    // Helper methods for testing to manually trigger callbacks
     fun triggerTripUpdate(trip: Trip, changeType: ChangeType) {
         realtimeListener?.onTripChanged(changeType, trip)
     }
-    
-    /**
-     * Manually trigger an event update callback for testing purposes.
-     */
+
     fun triggerEventUpdate(event: Event, changeType: ChangeType) {
         realtimeListener?.onEventChanged(changeType, event)
     }
-    
-    /**
-     * Manually trigger a user update callback for testing purposes.
-     */
+
     fun triggerUserUpdate(user: User, changeType: ChangeType) {
         realtimeListener?.onUserChanged(changeType, user)
     }

@@ -47,15 +47,18 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.example.domain.Model
 import com.example.domain.Subscriber
 import com.example.domain.Trip
+import com.example.domain.TripPropertyBudget
+import com.example.domain.TripPropertyIntensity
 import com.example.roamio.ui.theme.RoamioTheme
 import java.util.UUID
 
 class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
     val tripId: UUID = trip.id
     var name by mutableStateOf(trip.name)
-    var members = mutableStateListOf<UUID>().apply {
+    var memberIDs = mutableStateListOf<UUID>().apply {
         addAll(trip.getUserIds())
     }
+
     var origin by mutableStateOf(trip.tripProperties.origin)
     var destination by mutableStateOf(trip.tripProperties.destination)
 
@@ -64,6 +67,42 @@ class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
 
     var budget by mutableStateOf(trip.tripProperties.budget)
     var intensity by mutableStateOf(trip.tripProperties.intensity)
+
+    fun updateBudgetLocal(newBudget: TripPropertyBudget) {
+        budget = newBudget
+        try {
+            val t = model.trips[tripId]
+            if (t != null) {
+                t.tripProperties.budget = newBudget
+                model.notifySubscribers()
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    suspend fun getMembers(): List< Pair<UUID, String>> {
+        var members = mutableStateListOf<Pair<UUID, String>>()
+        for (id in memberIDs) {
+            val user = model.getUserByID(id)
+            if (user != null) {
+                members.add(Pair(user.id,user.name))
+            }
+        }
+        return members
+    }
+
+
+    fun updateIntensityLocal(newIntensity: TripPropertyIntensity) {
+        intensity = newIntensity
+        try {
+            val t = model.trips[tripId]
+            if (t != null) {
+                t.tripProperties.intensity = newIntensity
+                model.notifySubscribers()
+            }
+        } catch (e: Exception) {
+        }
+    }
 
     // make longer from end as temp solution. todo: extend arbitrary date modification
     fun increaseTripLength() {
@@ -75,8 +114,8 @@ class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
 
         name = trip?.name ?: name
         // update existing snapshot list to trigger Compose recomposition
-        members.clear()
-        members.addAll(trip?.getUserIds() ?: emptyList())
+        memberIDs.clear()
+        memberIDs.addAll(trip?.getUserIds() ?: emptyList())
 
         origin = trip?.tripProperties?.origin ?: origin
         destination = trip?.tripProperties?.destination ?: destination
