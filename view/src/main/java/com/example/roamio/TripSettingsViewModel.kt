@@ -47,6 +47,8 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.example.domain.Model
 import com.example.domain.Subscriber
 import com.example.domain.Trip
+import com.example.domain.TripPropertyBudget
+import com.example.domain.TripPropertyIntensity
 import com.example.roamio.ui.theme.RoamioTheme
 import java.util.UUID
 
@@ -64,6 +66,30 @@ class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
 
     var budget by mutableStateOf(trip.tripProperties.budget)
     var intensity by mutableStateOf(trip.tripProperties.intensity)
+
+    fun updateBudgetLocal(newBudget: TripPropertyBudget) {
+        budget = newBudget
+        try {
+            val t = model.trips[tripId]
+            if (t != null) {
+                t.tripProperties.budget = newBudget
+                model.notifySubscribers()
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    fun updateIntensityLocal(newIntensity: TripPropertyIntensity) {
+        intensity = newIntensity
+        try {
+            val t = model.trips[tripId]
+            if (t != null) {
+                t.tripProperties.intensity = newIntensity
+                model.notifySubscribers()
+            }
+        } catch (e: Exception) {
+        }
+    }
 
     // make longer from end as temp solution. todo: extend arbitrary date modification
     fun increaseTripLength() {

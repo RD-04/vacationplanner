@@ -450,7 +450,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "$",
                         checked = viewModel.budget == TripPropertyBudget.CHEAP,
-                        onChecked = { viewModel.budget = TripPropertyBudget.CHEAP }
+                        onChecked = { viewModel.updateBudgetLocal(TripPropertyBudget.CHEAP) }
                     )
                 }
 
@@ -461,7 +461,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "$$",
                         checked = viewModel.budget == TripPropertyBudget.MODERATE,
-                        onChecked = { viewModel.budget = TripPropertyBudget.MODERATE }
+                        onChecked = { viewModel.updateBudgetLocal(TripPropertyBudget.MODERATE) }
                     )
                 }
 
@@ -472,7 +472,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "$$$",
                         checked = viewModel.budget == TripPropertyBudget.EXPENSIVE,
-                        onChecked = { viewModel.budget = TripPropertyBudget.EXPENSIVE }
+                        onChecked = { viewModel.updateBudgetLocal(TripPropertyBudget.EXPENSIVE) }
                     )
                 }
             }
@@ -489,7 +489,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "Chill",
                         checked = viewModel.intensity == TripPropertyIntensity.LOW,
-                        onChecked = { viewModel.intensity = TripPropertyIntensity.LOW }
+                        onChecked = { viewModel.updateIntensityLocal(TripPropertyIntensity.LOW) }
                     )
                 }
 
@@ -500,7 +500,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "Standard",
                         checked = viewModel.intensity == TripPropertyIntensity.MEDIUM,
-                        onChecked = { viewModel.intensity = TripPropertyIntensity.MEDIUM }
+                        onChecked = { viewModel.updateIntensityLocal(TripPropertyIntensity.MEDIUM) }
                     )
                 }
 
@@ -511,7 +511,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                     Checkbox(
                         label = "Intense",
                         checked = viewModel.intensity == TripPropertyIntensity.HIGH,
-                        onChecked = { viewModel.intensity = TripPropertyIntensity.HIGH }
+                        onChecked = { viewModel.updateIntensityLocal(TripPropertyIntensity.HIGH) }
                     )
                 }
             }

@@ -159,6 +159,18 @@ class Model (
             // Log and continue; still update in-memory state
             println("Failed to persist trip name update: $e")
         }
+        // ensure user's trip list references the updated Trip instance
+        try {
+            val idx = user.trips.indexOfFirst { it.id == trip.id }
+            if (idx >= 0) {
+                user.trips[idx] = trip
+            } else {
+                user.addTrip(trip)
+            }
+        } catch (e: Exception) {
+            // ignore if user not initialized yet
+        }
+
         notifySubscribers()
         return updated
     }
@@ -211,6 +223,17 @@ class Model (
         } catch (e: Exception) {
             println("Failed to persist trip date update: $e")
         }
+
+        try {
+            val idx = user.trips.indexOfFirst { it.id == trip.id }
+            if (idx >= 0) {
+                user.trips[idx] = trip
+            } else {
+                user.addTrip(trip)
+            }
+        } catch (e: Exception) {
+        }
+
         notifySubscribers()
         return result
     }
@@ -228,6 +251,16 @@ class Model (
         } catch (e: Exception) {
             println("Failed to persist trip properties update: $e")
         }
+        try {
+            val idx = user.trips.indexOfFirst { it.id == trip.id }
+            if (idx >= 0) {
+                user.trips[idx] = trip
+            } else {
+                user.addTrip(trip)
+            }
+        } catch (e: Exception) {
+        }
+
         notifySubscribers()
     }
 
