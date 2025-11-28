@@ -16,13 +16,18 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -66,14 +71,16 @@ class LoginView(val model: Model): Screen {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
+        var isLoading by remember { mutableStateOf(false) }
 
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Box(modifier = modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             Text(
                 text = "Roam.io",
                 style = MaterialTheme.typography.headlineLarge,
@@ -84,21 +91,40 @@ class LoginView(val model: Model): Screen {
             Spacer(modifier = Modifier.height(16.dp))
             LoginField(value = viewModel.password, onValueChange = { viewModel.password = it }, placeholder = "Password", isPassword = true)
             Spacer(modifier = Modifier.height(32.dp))
-            LoginButton(onClick = {
-                // Launch a coroutine to call the suspend function
-                scope.launch {
-                    if (viewModel.login()) {
-                        model.initialize()
-                        navigator.push(HomeView(model))
-                    } else {
-                        Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
+                LoginButton(onClick = {
+                    // Launch a coroutine to call the suspend function
+                    scope.launch {
+                        isLoading = true
+                        val success = viewModel.login()
+                        if (success) {
+                            model.initialize()
+                            isLoading = false
+                            navigator.push(HomeView(model))
+                        } else {
+                            isLoading = false
+                            Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                }
-            })
+                }, enabled = !isLoading)
             Spacer(modifier = Modifier.height(16.dp))
-            SignUpButton(onClick = {
-                navigator.push(SignUpView(model))
-            })
+                SignUpButton(onClick = {
+                    navigator.push(SignUpView(model))
+                }, enabled = !isLoading)
+            }
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x88000000))
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = Color.White
+                    )
+                }
+            }
+        }
         }
     }
 
@@ -126,9 +152,10 @@ class LoginView(val model: Model): Screen {
     }
 
     @Composable
-    fun LoginButton(onClick: () -> Unit) {
+    fun LoginButton(onClick: () -> Unit, enabled: Boolean = true) {
         Button(
             onClick = onClick,
+            enabled = enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
@@ -143,9 +170,10 @@ class LoginView(val model: Model): Screen {
     }
 
     @Composable
-    fun SignUpButton(onClick: () -> Unit) {
+    fun SignUpButton(onClick: () -> Unit, enabled: Boolean = true) {
         Button(
             onClick = onClick,
+            enabled = enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
@@ -158,7 +186,7 @@ class LoginView(val model: Model): Screen {
             Text(text = "Sign Up", fontSize = 18.sp)
         }
     }
-}
+
 
 @Preview(showBackground = true)
 @Composable
