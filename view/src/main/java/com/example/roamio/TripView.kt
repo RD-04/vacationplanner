@@ -196,12 +196,20 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             // Accommodation banner: shows accommodation events for the day and 'hangs' below the date
             val accommodations = viewModel.dayEvents.filterIsInstance<Accommodation>()
             if (accommodations.isNotEmpty()) {
+                // make the whole banner area clickable to edit
+                var showEditAccommodation by remember { mutableStateOf(false) }
+                var selectedAccommodation by remember { mutableStateOf<Accommodation?>(null) }
+
                 Column(modifier = Modifier.fillMaxWidth()) {
                     accommodations.forEach { acc ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 8.dp),
+                                .padding(bottom = 8.dp)
+                                .clickable {
+                                    selectedAccommodation = acc
+                                    showEditAccommodation = true
+                                },
                             shape = RoundedCornerShape(8.dp),
                             colors = CardDefaults.cardColors(containerColor = Color(0xFFF7F7F7))
                         ) {
@@ -222,6 +230,14 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                             }
                         }
                     }
+                }
+
+                if (showEditAccommodation && selectedAccommodation != null) {
+                    EditAccommodationModal(
+                        accommodation = selectedAccommodation!!,
+                        onDismiss = { showEditAccommodation = false; selectedAccommodation = null },
+                        viewModel = viewModel
+                    )
                 }
             }
 
@@ -710,6 +726,139 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                     keyboardController?.hide()
                     focusManager.clearFocus()
                 })
+            }
+        )
+    }
+
+    @Composable
+    fun EditAccommodationModal(accommodation: Accommodation, onDismiss: () -> Unit, viewModel: TripViewModel) {
+        // Pre-fill fields from the accommodation
+        var eventName by remember { mutableStateOf(accommodation.eventName) }
+        var eventLocation by remember { mutableStateOf(accommodation.eventLocation) }
+        var eventCost by remember { mutableStateOf(accommodation.eventCost.toString()) }
+        var description by remember { mutableStateOf(accommodation.eventDescription) }
+
+        val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        var checkInDateStr by remember { mutableStateOf(accommodation.checkInDate.format(dateFormatter)) }
+        var checkOutDateStr by remember { mutableStateOf(accommodation.checkOutDate.format(dateFormatter)) }
+        var checkInTime by remember { mutableStateOf(accommodation.checkInTime) }
+        var checkOutTime by remember { mutableStateOf(accommodation.checkOutTime) }
+
+        var isCheckInError by remember { mutableStateOf(false) }
+        var isCheckOutError by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Edit Accommodation") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = eventName,
+                        onValueChange = { eventName = it },
+                        label = { Text("Name") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = eventLocation,
+                        onValueChange = { eventLocation = it },
+                        label = { Text("Location") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkInDateStr,
+                        onValueChange = { checkInDateStr = it },
+                        label = { Text("Check-in (DD/MM/YYYY)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = isCheckInError
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkOutDateStr,
+                        onValueChange = { checkOutDateStr = it },
+                        label = { Text("Check-out (DD/MM/YYYY)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = isCheckOutError
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkInTime,
+                        onValueChange = { checkInTime = it },
+                        label = { Text("Check-in time (HH:mm)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = checkOutTime,
+                        onValueChange = { checkOutTime = it },
+                        label = { Text("Check-out time (HH:mm)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = eventCost,
+                        onValueChange = { eventCost = it },
+                        label = { Text("Cost") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Description") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val checkIn = try {
+                        LocalDate.parse(checkInDateStr, dateFormatter)
+                    } catch (e: DateTimeParseException) {
+                        null
+                    }
+                    val checkOut = try {
+                        LocalDate.parse(checkOutDateStr, dateFormatter)
+                    } catch (e: DateTimeParseException) {
+                        null
+                    }
+
+                    isCheckInError = checkIn == null
+                    isCheckOutError = checkOut == null
+
+                    if (checkIn != null && checkOut != null) {
+                        // Validate within trip dates
+                        val tripStart = viewModel.trip.startDate
+                        val tripEnd = viewModel.trip.endDate
+                        if (checkIn.isBefore(tripStart) || checkOut.isAfter(tripEnd) || checkOut.isBefore(checkIn)) {
+                            isCheckInError = checkIn.isBefore(tripStart) || checkOut.isBefore(checkIn)
+                            isCheckOutError = checkOut.isAfter(tripEnd) || checkOut.isBefore(checkIn)
+                        } else {
+                            val additionalParams = mutableMapOf<String, Any>(
+                                "checkInDate" to checkIn,
+                                "checkOutDate" to checkOut,
+                                "checkInTime" to checkInTime,
+                                "checkOutTime" to checkOutTime
+                            )
+
+                            // call viewModel.modifyEvent
+                            viewModel.modifyEvent(
+                                eventId = accommodation.id,
+                                name = eventName,
+                                description = description,
+                                location = eventLocation,
+                                cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                additionalParams = additionalParams
+                            )
+
+                            onDismiss()
+                        }
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         )
     }
