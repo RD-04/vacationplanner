@@ -169,6 +169,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         onEventClicked: (Event) -> Unit
     ) {
         val listState = rememberLazyListState()
+        val localScope = rememberCoroutineScope()
 
         Column(
             modifier = modifier
@@ -182,7 +183,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                 onSuggestionAdded = { hour ->
                     // scroll to hour (0-23)
                     // launch a coroutine since animateScrollToItem is suspending
-                    rememberCoroutineScope().launch {
+                    localScope.launch {
                         listState.animateScrollToItem(hour)
                     }
                 }
@@ -653,24 +654,43 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
     }
 
     @Composable
-    fun getAiSuggestionButton() {
+    fun getAiSuggestionButton(onSuggestionAdded: (Int) -> Unit) {
         val context = LocalContext.current
+        val appContext = context.applicationContext
         val coroutineScope = rememberCoroutineScope()
 
         IconButton(onClick = {
             if (viewModel.isAiEnabled()) {
-                Toast.makeText(context, "AI is thinking...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "AI is thinking...", Toast.LENGTH_SHORT).show()
 
                 coroutineScope.launch {
+                    val beforeIds = viewModel.dayEvents.map { it.id }
                     val success = viewModel.getAiSuggestion() // suspend function
+
                     if (success) {
-                        Toast.makeText(context, "AI suggestion added!", Toast.LENGTH_SHORT).show()
+                        // Try to find the newly added event (one whose id wasn't present before)
+                        val newEvent = viewModel.dayEvents.firstOrNull { it.id !in beforeIds }
+                        if (newEvent != null) {
+                            // Determine hour if available
+                            val hour = when (newEvent) {
+                                is Activity -> newEvent.startDateTime.hour
+                                is Transport -> newEvent.startDateTime.hour
+                                is Food -> newEvent.startDateTime.hour
+                                else -> null
+                            }
+
+                            if (hour != null) {
+                                onSuggestionAdded(hour)
+                            }
+                        }
+
+                        Toast.makeText(appContext, "AI suggestion added!", Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(context, "AI failed... :(", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(appContext, "AI failed... :(", Toast.LENGTH_SHORT).show()
                     }
                 }
             } else {
-                Toast.makeText(context, "AI is disabled... Check API keys", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "AI is disabled... Check API keys", Toast.LENGTH_SHORT).show()
             }
 
         }) {
