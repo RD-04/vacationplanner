@@ -80,7 +80,7 @@ class TripViewModel (val model: Model, tripInput: Trip) : Subscriber() {
         }
     }
 
-    fun addEvent(
+    suspend fun addEvent(
         type: String,
         name: String,
         description: String,

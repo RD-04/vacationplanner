@@ -13,6 +13,7 @@ import io.github.jan.supabase.postgrest.query.Columns
 import java.security.Provider
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 /**
@@ -70,6 +71,7 @@ class DBRepository(
 
         val tripList = supabase.from("trip").select().decodeList<TripDTO>()
         val trips = tripList.map { tripDTO ->
+
             val eventList = supabase.from("event").select(){
                 filter {
                     isIn("trip_id", listOf(tripDTO.trip_id))
@@ -91,7 +93,13 @@ class DBRepository(
     }
 
     override suspend fun getAllEvents() : MutableList<Event> {
-        TODO("Not done yet")
+        val eventList = supabase.from("event").select().decodeList<EventDTO>()
+        println("events: ${eventList}")
+        val events = eventList.map { eventDTO ->
+            mapEventDTOToDomain(eventDTO)
+        }
+
+        return events as MutableList<Event>
     }
 
     // ==================== USER OPERATIONS ====================
@@ -543,6 +551,7 @@ class DBRepository(
     }
 
     override suspend fun saveEvent(event: Event, tripId: UUID): Boolean {
+        println("EVENT TYPE1: ${event::class}")
         requireInitialized()
         return try {
             // Save base event (with trip_id)
@@ -550,6 +559,7 @@ class DBRepository(
             supabase.from("event")
                 .insert(eventDTO)
 
+            println("EVENT TYPE: ${event::class}")
             // Save subtype
             when (event) {
                 is Accommodation -> {
@@ -586,6 +596,7 @@ class DBRepository(
 
             true
         } catch (e: Exception) {
+            println("AHHH ${e.toString()}")
             e.printStackTrace()
             false
         }
@@ -775,7 +786,7 @@ class DBRepository(
         )
     }
 
-    private fun mapTripDTOToDomain(
+    private suspend fun mapTripDTOToDomain(
         tripDTO: TripDTO,
         userTripDTOs: List<UserTripDTO>,
         eventDTOs: List<EventDTO>
@@ -799,6 +810,41 @@ class DBRepository(
             endDate = LocalDate.parse(tripDTO.end_date),
             tripProperties = tripProperties
         )
+
+        for (eventDTO in eventDTOs) {
+            val event = mapEventDTOToDomain(eventDTO)
+            val timeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-DD HH:mm:ss")
+
+            when (event) {
+                is Transport -> {
+                    val date = event.startDateTime.toLocalDate()
+                    if (date !in trip.dayPlans){
+                        trip.dayPlans[date] = DayPlan(date)
+                    }
+
+                    trip.dayPlans[date]?.events?.add(event.eventId)
+                }
+                is Activity -> {
+                    val date = event.startDateTime.toLocalDate()
+                    if (date !in trip.dayPlans) {
+                        trip.dayPlans[date] = DayPlan(date)
+                    }
+
+                    trip.dayPlans[date]?.events?.add(event.eventId)
+                }
+                is Food -> {
+                    val date = event.startDateTime.toLocalDate()
+                    if (date !in trip.dayPlans) {
+                        trip.dayPlans[date] = DayPlan(date)
+                    }
+                    trip.dayPlans[date]?.events?.add(event.eventId)
+                }
+                is Accommodation -> {
+                    TODO("Figure out if accommodations go here")
+                }
+            }
+
+        }
 
         // Set id from database (Trip.id is var, so we can set it)
         trip.id = UUID.fromString(tripDTO.trip_id)
@@ -826,9 +872,52 @@ class DBRepository(
         )
     }
 
-    private fun mapEventDTOToDomain(eventDTO: EventDTO): Event {
+    private suspend fun mapEventDTOToDomain(eventDTO: EventDTO): Event {
         // This is a helper that won't be used directly since we need subtype info
-        throw UnsupportedOperationException("Use specific subtype mapping functions")
+        when (eventDTO.event_type) {
+            "accommodation" -> {
+                val aDTO = supabase.from("accommodation_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<AccommodationEventDTO>()
+                return mapAccommodationDTOToDomain(eventDTO, aDTO)
+            }
+            "transport" -> {
+                val tDTO = supabase.from("transport_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<TransportEventDTO>()
+                return mapTransportDTOToDomain(eventDTO, tDTO)
+            }
+            "activity" -> {
+                val aDTO = supabase.from("activity_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<ActivityEventDTO>()
+
+                val participantDTOs = supabase.from("activity_participant").select {
+                    filter {
+                        isIn("activity_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeList<ActivityParticipantDTO>()
+                return mapActivityDTOToDomain(eventDTO, aDTO, participantDTOs)
+            }
+            "food" -> {
+                val fDTO = supabase.from("food_event").select {
+                    filter {
+                        isIn("event_id", listOf(eventDTO.event_id))
+                    }
+                }.decodeSingle<FoodEventDTO>()
+
+                return mapFoodDTOToDomain(eventDTO, fDTO)
+            }
+            else -> {
+                throw UnsupportedOperationException("Unsupported event type")
+            }
+        }
     }
 
     private fun mapEventDomainToDTO(event: Event, tripId: UUID): EventDTO {
@@ -869,7 +958,7 @@ class DBRepository(
             null
         }
 
-        // Use trip start/end dates as fallback, or use today/tomorrow
+//         Use trip start/end dates as fallback, or use today/tomorrow
         val checkInDate = tripDTO?.let { LocalDate.parse(it.start_date) } ?: LocalDate.now()
         val checkOutDate = tripDTO?.let { LocalDate.parse(it.end_date) } ?: checkInDate.plusDays(1)
 
@@ -990,5 +1079,6 @@ class DBRepository(
         if (!isInitialized) {
             throw IllegalStateException("Database repository not initialized. Call initialize() first.")
         }
+        println("reach init")
     }
 }

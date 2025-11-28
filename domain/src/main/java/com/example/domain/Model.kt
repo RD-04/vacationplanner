@@ -56,11 +56,14 @@ class Model (
             trips[trip.id] = trip
         }
 
-//        val eventList = dbModel.getAllEvents()
-//
-//        eventList.forEach { event ->
-//            events[event.id] = event
-//        }
+        println(trips)
+
+        val eventList = dbModel.getAllEvents()
+
+        eventList.forEach { event ->
+            events[event.id] = event
+        }
+        println(eventList)
     }
 
     suspend fun login(username: String, password: String): Boolean {
@@ -119,7 +122,7 @@ class Model (
         tripProperties: TripProperties = TripProperties()): Trip {
 
         val trip = Trip(name, primaryUserId, startDate = startDate, endDate = endDate, tripProperties = tripProperties)
-//        trip.users.add(user.id)
+        trip.users.add(user.id)
         trips[trip.id] = trip
 
         dbModel.saveTrip(trip)
@@ -131,7 +134,7 @@ class Model (
 
     suspend fun deleteTrip(tripId: UUID): Boolean {
         // TODO: do we need this>
-//        val trip = trips.remove(tripId) ?: return false
+        trips.remove(tripId) ?: false
 
         val trip = dbModel.getTripById(tripId)
         if (trip != null) {
@@ -223,7 +226,7 @@ class Model (
         notifySubscribers()
     }
 
-    fun suggestAIEvent(tripId: UUID, date: LocalDate): Boolean {
+    suspend fun suggestAIEvent(tripId: UUID, date: LocalDate): Boolean {
         if (!isAiEnabled) {
             return false
         }
@@ -250,7 +253,7 @@ class Model (
         return true
     }
 
-    fun addEvent(aiSuggestion: AiSuggestion) {
+    suspend fun addEvent(aiSuggestion: AiSuggestion) {
         addEvent(
             aiSuggestion.eventId,
             aiSuggestion.tripId,
@@ -266,7 +269,7 @@ class Model (
         )
     }
 
-    fun addEvent(
+    suspend fun addEvent(
         eventId: UUID,
         tripId: UUID,
         type: String,
@@ -277,7 +280,8 @@ class Model (
         cost: Double,
         isBooked: Boolean = false,
         date: LocalDate,
-        additionalParams: Map<String, Any> = emptyMap()
+        additionalParams: Map<String, Any> = emptyMap(),
+        aiSuggested: Boolean = false
     ) {
         // Validate trip ID exists
         val trip = trips[tripId]
@@ -317,14 +321,17 @@ class Model (
         
         // Check for conflicts with existing events in the trip
         validateEventConflicts(event, tripId)
-        
+
+        println("TYPE: ${event::class}")
         // Add event to model
         events[eventId] = event
         
         // Add event to trip
         trip.addEventToTrip(eventId, date)
 
-//        dbModel.saveEvent(event, trip.id)
+        if (!aiSuggested){
+            dbModel.saveEvent(event, trip.id)
+        }
 
         notifySubscribers()
     }

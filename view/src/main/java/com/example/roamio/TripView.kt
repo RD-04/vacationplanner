@@ -389,8 +389,8 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         var eventLocation by remember { mutableStateOf("") }
         var eventCost by remember { mutableStateOf("") }
         val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
-        var startTimeString by remember { mutableStateOf(LocalTime.now().format(timeFormatter)) }
-        var endTimeString by remember { mutableStateOf(LocalTime.now().plusHours(1).format(timeFormatter)) }
+        var startTimeString by remember { mutableStateOf(LocalDateTime.now().format(timeFormatter)) }
+        var endTimeString by remember { mutableStateOf(LocalDateTime.now().plusHours(1).format(timeFormatter)) }
         var description by remember { mutableStateOf("") }
         var isStartTimeError by remember { mutableStateOf(false) }
         var isEndTimeError by remember { mutableStateOf(false) }
@@ -398,6 +398,9 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
 
         val keyboardController = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
+
+        val scope = rememberCoroutineScope()
+
 
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -529,11 +532,13 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             confirmButton = {
                 Button(onClick = {
                     val startTime = try {
+                        // You are using LocalTime to parse a full timestamp
                         LocalTime.parse(startTimeString, timeFormatter)
                     } catch (e: DateTimeParseException) {
                         null
                     }
                     val endTime = try {
+                        // Same problem here
                         LocalTime.parse(endTimeString, timeFormatter)
                     } catch (e: DateTimeParseException) {
                         null
@@ -556,15 +561,19 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                 additionalParams["arrivalLocation"] = "Station B"
                             }
                         }
-                        viewModel.addEvent(
-                            type = eventType,
-                            name = eventName,
-                            location = eventLocation,
-                            cost = eventCost.toDoubleOrNull() ?: 0.0,
-                            description = description,
-                            additionalParams = additionalParams
-                        )
-                        onDismiss()
+                        scope.launch {
+                            viewModel.addEvent(
+                                type = eventType,
+                                name = eventName,
+                                location = eventLocation,
+                                cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                description = description,
+                                additionalParams = additionalParams
+                            )
+
+                            onDismiss()
+                        }
+
                     }
                 }) {
                     Text("Add")
