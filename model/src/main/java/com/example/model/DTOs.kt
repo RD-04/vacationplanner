@@ -54,7 +54,9 @@ data class EventDTO(
 data class AccommodationEventDTO(
     val event_id: String,
     val check_in_time: String,
-    val check_out_time: String
+    val check_out_time: String,
+    val check_in_date: String,
+    val check_out_date: String
 )
 
 // TransportEvent DTO (event_id is primary key)

@@ -23,19 +23,6 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.Realtime
-import io.github.jan.supabase.realtime.RealtimeChannel
-import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.postgresChangeFlow
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.security.Provider
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -871,7 +858,16 @@ class DBRepository(
                     trip.dayPlans[date]?.events?.add(event.eventId)
                 }
                 is Accommodation -> {
-                    TODO("Figure out if accommodations go here")
+                    val startdate = event.checkInDate
+                    val enddate = event.checkOutDate
+                    var d = startdate
+                    while (!d.isAfter(enddate)) {
+                        if (d !in trip.dayPlans) {
+                            trip.dayPlans[d] = DayPlan(d)
+                        }
+                        trip.dayPlans[d]?.events?.add(event.eventId)
+                        d = d.plusDays(1)
+                    }
                 }
             }
 
@@ -978,21 +974,23 @@ class DBRepository(
         // Note: Schema doesn't store check_in_date/check_out_date in accommodation_event
         // We need to get trip dates as a workaround
         // TODO: This is a limitation - accommodation dates should be stored in the schema
-        val tripDTO = try {
-            supabase.from("trip").select {
-                    filter {
-                        eq("trip_id", eventDTO.trip_id)
-                    }
-                }
-                .decodeSingle<TripDTO>()
-        } catch (e: Exception) {
-            null
-        }
+//        val tripDTO = try {
+//            supabase.from("trip").select {
+//                    filter {
+//                        eq("trip_id", eventDTO.trip_id)
+//                    }
+//                }
+//                .decodeSingle<TripDTO>()
+//        } catch (e: Exception) {
+//            null
+//        }
 
 //         Use trip start/end dates as fallback, or use today/tomorrow
-        val checkInDate = tripDTO?.let { LocalDate.parse(it.start_date) } ?: LocalDate.now()
-        val checkOutDate = tripDTO?.let { LocalDate.parse(it.end_date) } ?: checkInDate.plusDays(1)
+//        val checkInDate = tripDTO?.let { LocalDate.parse(it.start_date) } ?: LocalDate.now()
+//        val checkOutDate = tripDTO?.let { LocalDate.parse(it.end_date) } ?: checkInDate.plusDays(1)
 
+        val checkInDate = LocalDate.parse(accommodationDTO.check_in_date)
+        val checkOutDate = LocalDate.parse(accommodationDTO.check_out_date)
         return Accommodation(
             eventId = UUID.fromString(eventDTO.event_id),
             eventName = eventDTO.name,
@@ -1012,7 +1010,9 @@ class DBRepository(
         return AccommodationEventDTO(
             event_id = event.id.toString(), // event_id is primary key
             check_in_time = event.checkInTime,
-            check_out_time = event.checkOutTime
+            check_out_time = event.checkOutTime,
+            check_in_date = event.checkInDate.toString(),
+            check_out_date = event.checkOutDate.toString()
             // Note: check_in_date and check_out_date are not stored in schema
         )
     }

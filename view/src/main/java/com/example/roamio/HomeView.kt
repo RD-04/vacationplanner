@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -79,11 +81,7 @@ class HomeView (val model: Model) : Screen {
         val scope = rememberCoroutineScope()
 
         val italiana = FontFamily(Font(R.font.italiana))
-        var trips by remember { mutableStateOf<List<Trip>>(emptyList()) }
-
-        LaunchedEffect(key1 = Unit) {
-            trips = viewModel.getUserTrips().toList()
-        }
+        val trips = viewModel.trips
 
         RoamioTheme {
             Column(modifier = Modifier
@@ -119,14 +117,24 @@ class HomeView (val model: Model) : Screen {
                 ) {
                     Headers(title = "Trips")
                     Spacer(modifier = Modifier.weight(1f))
-                    Button(onClick = {
-                        scope.launch {
-                            model.createTrip()
-                            trips = viewModel.getUserTrips().toList()
+                        IconButton(onClick = { /*TODO*/ }) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowRight,
+                                contentDescription = "View all trips"
+                            )
                         }
-                    }) {
-                        Text("Create Trip")
-                    }
+                        Spacer(Modifier.weight(1f))
+                        Button(onClick = {
+                                    scope.launch {
+                                        val newTrip = model.createTrip()
+                                        // Open settings immediately so user can edit details
+                                        navigator.push(TripSettingsView(model, newTrip))
+                                    }
+                                }) {
+                            Text("Create Trip")
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Icon(Icons.Default.Add, contentDescription = "Create")
+                        }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 fun onEditClicked(trip: Trip) {
@@ -140,11 +148,31 @@ class HomeView (val model: Model) : Screen {
                     onDeleteTrip = { trip ->
                         scope.launch {
                                 model.deleteTrip(trip.id)
-                                trips = viewModel.getUserTrips().toList()
                         }
                     },
                     model = model,
                 )
+                Spacer(modifier = Modifier.weight(1f))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    Button(onClick = {
+                        model.logout()
+                        model.detach(viewModel)
+                        navigator.push(LoginView(model))
+                    }) {
+                        Icon(
+                            Icons.Default.KeyboardArrowLeft,
+                            contentDescription = "Logout"
+                        )
+                        Spacer(modifier = Modifier.size(4.dp))
+                        Text("Logout")
+                    }
+                }
             }
         }
     }
@@ -240,8 +268,7 @@ fun TripCard(
                 )
 
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = "${trip.tripProperties.origin} →")
-                    Text(text = trip.tripProperties.destination)
+                    Text(text = trip.name, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = String.format("$%.2f", totalCost), color = Color.Gray)
                 }
