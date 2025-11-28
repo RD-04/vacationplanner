@@ -98,7 +98,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
         var tripTitle by remember { mutableStateOf(viewModel.name) }
         var tripOrigin by remember { mutableStateOf(viewModel.origin) }
         var tripDestination by remember { mutableStateOf(viewModel.destination) }
-        var members by remember { mutableStateOf<List<UUID>>(emptyList()) }
+        var members by remember { mutableStateOf<List<Pair<UUID, String>>>(emptyList()) }
 
         val navigator = LocalNavigator.currentOrThrow
         // DatePicker works with epoch millis representing the selected date at UTC midnight.
@@ -107,9 +107,10 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
 
         val startState = rememberDatePickerState(initialSelectedDateMillis = startMillisInit)
         val endState = rememberDatePickerState(initialSelectedDateMillis = endMillisInit)
+        val scope = rememberCoroutineScope()
 
         LaunchedEffect(key1 = Unit) {
-            members = viewModel.members.toList()
+            members = viewModel.getMembers()
         }
 
         Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
@@ -136,7 +137,11 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             )
             Spacer(modifier = Modifier.height(32.dp))
             Members(members,
-                onMembersChanged = { members = viewModel.members.toList() }
+                onMembersChanged = {
+                    scope.launch {
+                        members = viewModel.getMembers()
+                    }
+                }
             )
             Spacer(modifier = Modifier.height(32.dp))
             TripDates(startState = startState, endState = endState)
@@ -214,7 +219,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
     }
 
     @Composable
-    fun Members(users: List<UUID>, onMembersChanged: () -> Unit) {
+    fun Members(users: List<Pair<UUID, String>>, onMembersChanged: () -> Unit) {
         val scope = rememberCoroutineScope()
 
         Column {
@@ -242,6 +247,8 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                                 if (email.isNotBlank()) {
                                     scope.launch {
                                         model.addUserToTrip(trip.id, emailCopy)
+                                        viewModel.update()
+                                        viewModel.getMembers()
                                         onMembersChanged()
                                     }
                                 }
@@ -270,11 +277,9 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
             Spacer(modifier = Modifier.height(16.dp))
             var showRemoveId by remember { mutableStateOf<UUID?>(null) }
 
-            users.forEachIndexed { index, userId ->
-                val name = when {
-                    index == 0 -> model.user.name
-                    else -> model.getUserEmail(userId) ?: "User $userId"
-                }
+            users.forEachIndexed { index, pair ->
+                val name = pair.second
+                val userId = pair.first
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -303,7 +308,7 @@ class TripSettingsView(private val model: Model, private val trip: Trip) : Scree
                             scope.launch {
                                 model.removeUserFromTrip(trip.id, showRemoveId!!)
                                 showRemoveId = null
-                                viewModel.trip.users.remove(showRemoveId)
+                                viewModel.update()
                                 onMembersChanged()
                             }
                         }) { Text("Remove") }

@@ -55,9 +55,10 @@ import java.util.UUID
 class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
     val tripId: UUID = trip.id
     var name by mutableStateOf(trip.name)
-    var members = mutableStateListOf<UUID>().apply {
+    var memberIDs = mutableStateListOf<UUID>().apply {
         addAll(trip.getUserIds())
     }
+
     var origin by mutableStateOf(trip.tripProperties.origin)
     var destination by mutableStateOf(trip.tripProperties.destination)
 
@@ -78,6 +79,18 @@ class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
         } catch (e: Exception) {
         }
     }
+
+    suspend fun getMembers(): List< Pair<UUID, String>> {
+        var members = mutableStateListOf<Pair<UUID, String>>()
+        for (id in memberIDs) {
+            val user = model.getUserByID(id)
+            if (user != null) {
+                members.add(Pair(user.id,user.name))
+            }
+        }
+        return members
+    }
+
 
     fun updateIntensityLocal(newIntensity: TripPropertyIntensity) {
         intensity = newIntensity
@@ -101,8 +114,8 @@ class TripSettingsViewModel (val model: Model, val trip: Trip) : Subscriber() {
 
         name = trip?.name ?: name
         // update existing snapshot list to trigger Compose recomposition
-        members.clear()
-        members.addAll(trip?.getUserIds() ?: emptyList())
+        memberIDs.clear()
+        memberIDs.addAll(trip?.getUserIds() ?: emptyList())
 
         origin = trip?.tripProperties?.origin ?: origin
         destination = trip?.tripProperties?.destination ?: destination

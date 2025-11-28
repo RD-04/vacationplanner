@@ -186,19 +186,21 @@ class Model (
         return user.id
     }
 
+    suspend fun getUserByID(userId: UUID): User? {
+        return dbModel.getUserById(userId)
+    }
+
     fun getUserEmail(userId: UUID): String? {
         return externalUsers[userId]
     }
 
     suspend fun addUserToTrip(tripId: UUID, email: String): Boolean {
-        // TODO: Do we need this? Why does this exist?
-
-//        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
-//        val user = dbModel.getUserByEmail(email)!!
-//        trip.addUserToTrip(user.id)
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
 
         if (dbModel.addUserToTrip(tripId, email)) {
             notifySubscribers()
+            val user = dbModel.getUserByEmail(email)!!
+            trip.addUserToTrip(user.id)
             return true
         }
 
@@ -206,8 +208,8 @@ class Model (
     }
 
     suspend fun removeUserFromTrip(tripId: UUID, userId: UUID): Boolean {
-//        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
-//        val removed = trip.removeUserFromTrip(userId)
+        val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
+        val removed = trip.removeUserFromTrip(userId)
 
         if (dbModel.removeUserFromTrip(tripId, userId)) {
             notifySubscribers()
