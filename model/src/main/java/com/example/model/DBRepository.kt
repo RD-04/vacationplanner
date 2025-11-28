@@ -1,6 +1,19 @@
 package com.example.model
 
-import com.example.domain.*
+import com.example.domain.ChangeType
+import com.example.domain.Event
+import com.example.domain.Accommodation
+import com.example.domain.Transport
+import com.example.domain.Activity
+import com.example.domain.Food
+import com.example.domain.RealtimeListener
+import com.example.domain.Repository
+import com.example.domain.Trip
+import com.example.domain.TripProperties
+import com.example.domain.TripPropertyIntensity
+import com.example.domain.TripPropertyBudget
+import com.example.domain.DayPlan
+import com.example.domain.User
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.OtpType
@@ -10,7 +23,20 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
-import kotlinx.datetime.toLocalDate
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.RealtimeChannel
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.security.Provider
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -43,6 +69,10 @@ class DBRepository(
 
     private lateinit var supabase: SupabaseClient
     private var isInitialized = false
+    private var realtimeListener: RealtimeListener? = null
+    private val subscriptionChannels = mutableListOf<RealtimeChannel>()
+    private val subscriptionJobs = mutableListOf<Job>()
+    private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun initialize(): Boolean {
         try {
@@ -50,8 +80,10 @@ class DBRepository(
                 supabaseUrl = supabaseUrl,
                 supabaseKey = supabaseAnonKey
             ) {
+                httpEngine = CIO.create()
                 install(Postgrest)
                 install(Auth)
+                install(Realtime)
             }
 
             isInitialized = true
@@ -1087,6 +1119,139 @@ class DBRepository(
             end_date_time = event.endDateTime.toString(),
             meal_type = event.mealType
         )
+    }
+
+    // ==================== REALTIME UPDATES ====================
+
+    override suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener) {
+        requireInitialized()
+        println("DBRepository: subscribeToRealtimeUpdates invoked")
+        unsubscribeFromRealtimeUpdates()
+        realtimeListener = listener
+        println("DBRepository: realtimeListener set")
+
+        subscriptionJobs += listOf(
+            GlobalScope.launch { subscribeToEventTable() },
+            GlobalScope.launch { subscribeToEventDetailTable("accommodation_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("transport_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("activity_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("food_event", "event_id") },
+            GlobalScope.launch { subscribeToEventDetailTable("activity_participant", "activity_id") }
+        )
+        println("DBRepository: launched ${subscriptionJobs.size} realtime jobs")
+    }
+
+    override suspend fun unsubscribeFromRealtimeUpdates() {
+        println("DBRepository: unsubscribeFromRealtimeUpdates called")
+        subscriptionJobs.forEach { job ->
+            job.cancel()
+        }
+        subscriptionJobs.clear()
+
+        subscriptionChannels.forEach { channel ->
+            try {
+                channel.unsubscribe()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+        subscriptionChannels.clear()
+        realtimeListener = null
+    }
+
+    private suspend fun subscribeToEventTable() {
+        try {
+            val channel = supabase.channel("event_changes")
+            subscriptionChannels.add(channel)
+            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "event"
+            }
+            channel.subscribe()
+            println("DBRepository: subscribed to event table realtime channel")
+            changeFlow.collect { action ->
+                println("DBRepository: event table change -> ${action::class.simpleName}")
+                handleEventChange(action)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private suspend fun subscribeToEventDetailTable(tableName: String, eventIdColumn: String) {
+        try {
+            val channel = supabase.channel("${tableName}_changes")
+            subscriptionChannels.add(channel)
+            val changeFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = tableName
+            }
+            channel.subscribe()
+            println("DBRepository: subscribed to $tableName realtime channel")
+            changeFlow.collect { action ->
+                println("DBRepository: $tableName change -> ${action::class.simpleName}")
+                handleEventDetailChange(action, eventIdColumn)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private suspend fun handleEventChange(action: PostgresAction) {
+        val record = when (action) {
+            is PostgresAction.Insert -> action.record
+            is PostgresAction.Update -> action.record
+            is PostgresAction.Delete -> action.oldRecord
+            else -> null
+        } ?: return
+
+        val recordJson = Json.encodeToString(JsonObject.serializer(), record)
+        try {
+            when (action) {
+                is PostgresAction.Insert, is PostgresAction.Update -> {
+                    val eventDTO = Json.decodeFromString<EventDTO>(recordJson)
+                    val eventId = UUID.fromString(eventDTO.event_id)
+                    println("DBRepository: handleEventChange -> ${action::class.simpleName} id=$eventId")
+                    val event = getEventById(eventId)
+                    val changeType = if (action is PostgresAction.Insert) ChangeType.INSERT else ChangeType.UPDATE
+                    println("DBRepository: forwarding event change $changeType for $eventId to listener (event null? ${event == null})")
+                    realtimeListener?.onEventChanged(changeType, event)
+                }
+                is PostgresAction.Delete -> {
+                    println("DBRepository: handleEventChange -> DELETE")
+                    realtimeListener?.onEventChanged(ChangeType.DELETE, null)
+                }
+                else -> {
+                    println("DBRepository: handleEventChange -> ignored action ${action::class.simpleName}")
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private suspend fun handleEventDetailChange(action: PostgresAction, eventIdColumn: String) {
+        val record = when (action) {
+            is PostgresAction.Insert -> action.record
+            is PostgresAction.Update -> action.record
+            is PostgresAction.Delete -> action.oldRecord
+            else -> null
+        } ?: return
+
+        val eventIdValue = record[eventIdColumn]?.jsonPrimitive?.content ?: return
+        val eventId = try {
+            UUID.fromString(eventIdValue)
+        } catch (e: Exception) {
+            return
+        }
+        println("DBRepository: detail table change -> ${action::class.simpleName} eventId=$eventId")
+
+        try {
+            val event = getEventById(eventId)
+            println("DBRepository: detail change resolved event null? ${event == null}")
+            // Detail changes always treated as updates to the parent event
+            realtimeListener?.onEventChanged(ChangeType.UPDATE, event)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     private fun requireInitialized() {

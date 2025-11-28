@@ -1,5 +1,7 @@
 package com.example.domain
 
+import com.example.domain.ChangeType
+import com.example.domain.RealtimeListener
 import java.util.UUID
 
 interface Repository {
@@ -37,4 +39,8 @@ interface Repository {
     // Connection management
     suspend fun initialize(): Boolean
     suspend fun close()
+
+    // Realtime subscriptions
+    suspend fun subscribeToRealtimeUpdates(listener: RealtimeListener)
+    suspend fun unsubscribeFromRealtimeUpdates()
 }
