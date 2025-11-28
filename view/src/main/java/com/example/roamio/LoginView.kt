@@ -87,10 +87,16 @@ class LoginView(val model: Model): Screen {
             LoginButton(onClick = {
                 // Launch a coroutine to call the suspend function
                 scope.launch {
-                    if (viewModel.login()) {
-                        model.initialize()
+                    model.initialize()
+                    println("LoginView: Login button clicked, calling viewModel.login()")
+                    val loginResult = viewModel.login()
+                    println("LoginView: viewModel.login() returned: $loginResult")
+                    if (loginResult) {
+                        println("LoginView: Login successful, navigating to HomeView")
                         navigator.push(HomeView(model))
+                        println("LoginView: Navigation completed")
                     } else {
+                        println("LoginView: Login failed, showing toast")
                         Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
                     }
                 }
