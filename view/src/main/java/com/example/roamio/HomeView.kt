@@ -81,11 +81,7 @@ class HomeView (val model: Model) : Screen {
         val scope = rememberCoroutineScope()
 
         val italiana = FontFamily(Font(R.font.italiana))
-        var trips by remember { mutableStateOf<List<Trip>>(emptyList()) }
-
-        LaunchedEffect(key1 = Unit) {
-            trips = viewModel.getUserTrips().toList()
-        }
+        val trips = viewModel.trips
 
         RoamioTheme {
             Column(modifier = Modifier
@@ -129,13 +125,12 @@ class HomeView (val model: Model) : Screen {
                         }
                         Spacer(Modifier.weight(1f))
                         Button(onClick = {
-                            scope.launch {
-                                val newTrip = model.createTrip()
-                                trips = viewModel.getUserTrips().toList()
-                                // Open settings immediately so user can edit details
-                                navigator.push(TripSettingsView(model, newTrip))
-                            }
-                        }) {
+                                    scope.launch {
+                                        val newTrip = model.createTrip()
+                                        // Open settings immediately so user can edit details
+                                        navigator.push(TripSettingsView(model, newTrip))
+                                    }
+                                }) {
                             Text("Create Trip")
                             Spacer(modifier = Modifier.size(8.dp))
                             Icon(Icons.Default.Add, contentDescription = "Create")
@@ -153,7 +148,6 @@ class HomeView (val model: Model) : Screen {
                     onDeleteTrip = { trip ->
                         scope.launch {
                                 model.deleteTrip(trip.id)
-                                trips = viewModel.getUserTrips().toList()
                         }
                     },
                     model = model,

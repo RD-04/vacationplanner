@@ -150,7 +150,17 @@ class Model (
 
     fun updateTripName(tripId: UUID, newName: String): String {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
-        return trip.updateTripName(newName)
+        val updated = trip.updateTripName(newName)
+        try {
+            runBlocking {
+                dbModel.updateTrip(trip)
+            }
+        } catch (e: Exception) {
+            // Log and continue; still update in-memory state
+            println("Failed to persist trip name update: $e")
+        }
+        notifySubscribers()
+        return updated
     }
 
     // TODO: Is it still used?
@@ -194,6 +204,13 @@ class Model (
     fun updateTripDates(tripId: UUID, newStart: LocalDate, newEnd: LocalDate): Boolean {
         val trip = trips[tripId] ?: throw IllegalArgumentException("Trip with ID $tripId does not exist")
         val result = trip.updateDates(newStart, newEnd)
+        try {
+            runBlocking {
+                dbModel.updateTrip(trip)
+            }
+        } catch (e: Exception) {
+            println("Failed to persist trip date update: $e")
+        }
         notifySubscribers()
         return result
     }
@@ -204,6 +221,13 @@ class Model (
         trip.tripProperties.origin = origin
         trip.tripProperties.budget = budget
         trip.tripProperties.intensity = intensity
+        try {
+            runBlocking {
+                dbModel.updateTrip(trip)
+            }
+        } catch (e: Exception) {
+            println("Failed to persist trip properties update: $e")
+        }
         notifySubscribers()
     }
 
