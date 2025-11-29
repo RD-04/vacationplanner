@@ -13,6 +13,7 @@ Team 101-14
 - Our [project proposal](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Project-Proposal)
 - Our [meeting minutes](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Meeting-Minutes)
 - Our [developer Logs](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Developer-Logs)
+- Our [team reflections](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Team-Reflections)
 
 ### User Guide
 
