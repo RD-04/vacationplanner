@@ -1,12 +1,18 @@
-## CS346 Team 14 (Roam.io)
-
 ### Description
-Team 101-14
-
-- Rushil Deep rdeep@uwaterloo.ca
-- Sharang Goel s4goel@uwaterloo.ca
-- Pranav Vyas p4vyas@uwaterloo.ca
-- Tyler Kowalski tkowalsk@uwaterloo.ca
+- Product title
+    - Roam.io
+- Project description
+    - *Roam.io is a vacation planning application designed to facilitate collaborative planning within a group of people along with providing AI suggestions and recommendations to simplify the planning process. You start a new vacation plan by setting your overall travel dates along with key information like location, budget preferences and goals, and you get a vacation planner where everyone can collectively organize hotels, travel, excursions, food and more without messy group chats or excel spreadsheets. Unlike other travel planners which are focused on planning a trip individually or AI assistants in the form of chats, our product will provide an organized, seamless way for groups to coordinate trips and specific AI suggestions into the itinerary*
+- Team name (Team 101-14) and contact info
+    - Rushil Deep rdeep@uwaterloo.ca
+    - Sharang Goel s4goel@uwaterloo.ca
+    - Pranav Vyas p4vyas@uwaterloo.ca
+    - Tyler Kowalski tkowalsk@uwaterloo.ca
+- [toDoLinkToYoutube](https://google.com)
+- Acknowledgements
+    - [Koog](https://docs.koog.ai/)
+- Releases
+    - [toDoLinkToRelease](https://google.com)
 
 ### Project Information
 - Our [team contract](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Team-Contract) includes details on how we will work together.
