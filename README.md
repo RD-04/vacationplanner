@@ -9,8 +9,7 @@
     - Pranav Vyas p4vyas@uwaterloo.ca
     - Tyler Kowalski tkowalsk@uwaterloo.ca
 - Screenshot of main window/screen:
-
-![Screenshot](roam.png)
+    - [Screenshot](roam.png)
 - [toDoLinkToYoutube](https://google.com)
 - Acknowledgements
     - [Koog](https://docs.koog.ai/)
