@@ -1,5 +1,6 @@
 ## CS346 Team 14 (Roam.io)
 
+### Description
 Team 101-14
 
 - Rushil Deep rdeep@uwaterloo.ca
@@ -7,11 +8,14 @@ Team 101-14
 - Pranav Vyas p4vyas@uwaterloo.ca
 - Tyler Kowalski tkowalsk@uwaterloo.ca
 
-Our [team contract](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Team-Contract) includes details on how we will work together.
+### Project Information
+- Our [team contract](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Team-Contract) includes details on how we will work together.
+- Our [project proposal](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Project-Proposal)
+- Our [meeting minutes](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Meeting-Minutes)
+- Our [developer Logs](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Developer-Logs)
 
-Our [project proposal](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Project-Proposal)
+### User Guide
 
-Our [meeting notes](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Meeting-Minutes)
+### Design Documents
 
-### Logs
-- [Tyler's Logs](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Tyler's-Logs)
+### Grading Instructions
