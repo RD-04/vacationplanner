@@ -8,7 +8,8 @@
     - Sharang Goel s4goel@uwaterloo.ca
     - Pranav Vyas p4vyas@uwaterloo.ca
     - Tyler Kowalski tkowalsk@uwaterloo.ca
-- Screenshot of main window/screen
+- Screenshot of main window/screen:
+
 ![Screenshot](roam.png)
 - [toDoLinkToYoutube](https://google.com)
 - Acknowledgements
