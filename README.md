@@ -11,7 +11,7 @@
 - [Screenshot of main window/screen](roam.png)
 - [toDoLinkToYoutube](https://google.com)
 - Acknowledgements
-    - [Koog](https://docs.koog.ai/)
+    - [Koog; used for AIAssistant](https://docs.koog.ai/)
 - Releases
     - [toDoLinkToRelease](https://google.com)
 
