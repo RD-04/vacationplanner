@@ -26,7 +26,7 @@
 
 ### Design Documents
 - [UML diagram](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/blob/main/cs346_uml.png)
-- [Entity-relationship diagram](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/blob/main/DB_ERD.png?ref_type=heads)
+- [Entity-relationship diagram](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/blob/main/Database%20ERD%20Diagram.png)
 
 
 ### Grading Instructions
