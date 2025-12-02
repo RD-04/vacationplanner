@@ -14,6 +14,7 @@
 - [toDoLinkToYoutube](https://google.com)
 - Acknowledgements
     - [Koog; used for AIAssistant](https://docs.koog.ai/)
+    - [Supabase SDK for Kotlin](https://supabase.com/docs/reference/kotlin/introduction)
 - Releases
     - [toDoLinkToRelease](https://google.com)
 
