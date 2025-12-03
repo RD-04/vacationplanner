@@ -11,7 +11,7 @@
 - Screenshots of the app:
     - [Screenshot of main window/screen](roam.png)
     - [Screenshot of trip page](trip.jpg)
-- [toDoLinkToYoutube](https://google.com)
+- [YouTube Demo Video](https://www.youtube.com/watch?v=g5EmFmRuuHk)
 - Acknowledgements
     - [Koog; used for AIAssistant](https://docs.koog.ai/)
     - [Supabase SDK for Kotlin](https://supabase.com/docs/reference/kotlin/introduction)
