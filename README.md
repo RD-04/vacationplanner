@@ -34,3 +34,6 @@
 
 
 ### Grading Instructions
+If you would like to use an account that is already populated with multi-member trips and events, feel free to use teh following credentials
+- Email: jon.doe@gmail.com
+- Password: 123456
