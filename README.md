@@ -16,7 +16,7 @@
     - [Koog; used for AIAssistant](https://docs.koog.ai/)
     - [Supabase SDK for Kotlin](https://supabase.com/docs/reference/kotlin/introduction)
 - Releases
-    - [toDoLinkToRelease](https://google.com)
+    - [roamio-release-1.0.apk](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/blob/main/releases/roamio-release-1.0.apk)
 
 ### Project Information
 - Our [team contract](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Team-Contract) includes details on how we will work together.
