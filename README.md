@@ -26,6 +26,7 @@
 - Our [team reflections](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/Team-Reflections)
 
 ### User Guide
+- [User Guide](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/wikis/User-Guide)
 
 ### Design Documents
 - [UML diagram](https://git.uwaterloo.ca/p4vyas/cs-346-project/-/blob/main/cs346_uml.png)
