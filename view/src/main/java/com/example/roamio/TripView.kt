@@ -476,6 +476,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
         val focusManager = LocalFocusManager.current
 
         val scope = rememberCoroutineScope()
+        val context = LocalContext.current
 
 
         AlertDialog(
@@ -670,15 +671,23 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                         "checkOutTime" to "11:00"
                                     )
                                     scope.launch {
-                                        viewModel.addEvent(
-                                            type = eventType,
-                                            name = safeName,
-                                            location = safeLocation,
-                                            cost = eventCost.toDoubleOrNull() ?: 0.0,
-                                            description = safeDescription,
-                                            additionalParams = additionalParams
-                                        )
-                                        onDismiss()
+                                        try {
+                                            viewModel.addEvent(
+                                                type = eventType,
+                                                name = safeName,
+                                                location = safeLocation,
+                                                cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                                description = safeDescription,
+                                                additionalParams = additionalParams
+                                            )
+                                            onDismiss()
+                                        } catch (e: IllegalArgumentException) {
+                                            Toast.makeText(
+                                                context,
+                                                e.message ?: "Unable to add event due to a conflict.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
                                     }
                                 }
                             }
@@ -719,16 +728,24 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                     }
                                 }
                                 scope.launch {
-                                    viewModel.addEvent(
-                                        type = eventType,
-                                        name = safeName,
-                                        location = safeLocation,
-                                        cost = eventCost.toDoubleOrNull() ?: 0.0,
-                                        description = safeDescription,
-                                        additionalParams = additionalParams
-                                    )
+                                    try {
+                                        viewModel.addEvent(
+                                            type = eventType,
+                                            name = safeName,
+                                            location = safeLocation,
+                                            cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                            description = safeDescription,
+                                            additionalParams = additionalParams
+                                        )
 
-                                    onDismiss()
+                                        onDismiss()
+                                    } catch (e: IllegalArgumentException) {
+                                        Toast.makeText(
+                                            context,
+                                            e.message ?: "Unable to add event due to a conflict.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
 
                             }
@@ -768,6 +785,7 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
 
         var isCheckInError by remember { mutableStateOf(false) }
         var isCheckOutError by remember { mutableStateOf(false) }
+        val context = LocalContext.current
 
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -868,17 +886,25 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                 "checkOutTime" to checkOutTime
                             )
 
-                            // call viewModel.modifyEvent
-                            viewModel.modifyEvent(
-                                eventId = accommodation.id,
-                                name = safeName,
-                                description = safeDescription,
-                                location = safeLocation,
-                                cost = eventCost.toDoubleOrNull() ?: 0.0,
-                                additionalParams = additionalParams
-                            )
+                            // call viewModel.modifyEvent, catching conflicts
+                            try {
+                                viewModel.modifyEvent(
+                                    eventId = accommodation.id,
+                                    name = safeName,
+                                    description = safeDescription,
+                                    location = safeLocation,
+                                    cost = eventCost.toDoubleOrNull() ?: 0.0,
+                                    additionalParams = additionalParams
+                                )
 
-                            onDismiss()
+                                onDismiss()
+                            } catch (e: IllegalArgumentException) {
+                                Toast.makeText(
+                                    context,
+                                    e.message ?: "Unable to save changes due to a conflict.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     }
                 }) { Text("Save") }
