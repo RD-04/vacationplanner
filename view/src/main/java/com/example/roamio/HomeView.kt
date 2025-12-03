@@ -81,7 +81,11 @@ class HomeView (val model: Model) : Screen {
         val scope = rememberCoroutineScope()
 
         val italiana = FontFamily(Font(R.font.italiana))
-        val trips = viewModel.trips
+        var trips by remember { mutableStateOf<List<Trip>>(emptyList()) }
+
+        LaunchedEffect(Unit) {
+            trips = viewModel.getUserTrips().toList()
+        }
 
         RoamioTheme {
             Column(modifier = Modifier
@@ -147,7 +151,8 @@ class HomeView (val model: Model) : Screen {
                     onEditTrip = { trip -> onEditClicked(trip) },
                     onDeleteTrip = { trip ->
                         scope.launch {
-                                model.deleteTrip(trip.id)
+                            model.deleteTrip(trip.id)
+                            trips = model.listUserTrips().toList()
                         }
                     },
                     model = model,

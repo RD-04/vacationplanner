@@ -60,7 +60,8 @@ class HomeViewModel (val model: Model) : Subscriber() {
     }
 
     fun getUserTrips(): MutableList<Trip> {
-        return model.listUserTrips()
+        trips = model.listUserTrips()
+        return trips
     }
 
     override fun update() {
