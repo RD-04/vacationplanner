@@ -220,7 +220,7 @@ fun TripList(
 ) {
     // In a real app, the image would come from the trip data.
     // Here we just cycle through available drawables for demonstration.
-    val images = listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground, R.drawable.banner)
+    val images = listOf(R.drawable.tripwallpaper)
     LazyRow {
         itemsIndexed(trips) { index, trip ->
             val imageRes = images[index % images.size]
