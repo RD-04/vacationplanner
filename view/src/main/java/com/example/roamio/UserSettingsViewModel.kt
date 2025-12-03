@@ -61,6 +61,3 @@ class UserSettingsViewModel (val model: Model) : Subscriber() {
 
     }
 }
-
-
-
