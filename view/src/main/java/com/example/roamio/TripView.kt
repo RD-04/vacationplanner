@@ -633,6 +633,11 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
             },
             confirmButton = {
                 Button(onClick = {
+                        // Normalize potentially blank text fields so domain validation doesn't crash
+                        val safeName = eventName.ifBlank { "N/A" }
+                        val safeLocation = eventLocation.ifBlank { "N/A" }
+                        val safeDescription = description.ifBlank { "N/A" }
+
                         if (eventType == "Accommodation") {
                             // parse dates
                             val checkIn = try {
@@ -667,10 +672,10 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                     scope.launch {
                                         viewModel.addEvent(
                                             type = eventType,
-                                            name = eventName,
-                                            location = eventLocation,
+                                            name = safeName,
+                                            location = safeLocation,
                                             cost = eventCost.toDoubleOrNull() ?: 0.0,
-                                            description = description,
+                                            description = safeDescription,
                                             additionalParams = additionalParams
                                         )
                                         onDismiss()
@@ -716,10 +721,10 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                                 scope.launch {
                                     viewModel.addEvent(
                                         type = eventType,
-                                        name = eventName,
-                                        location = eventLocation,
+                                        name = safeName,
+                                        location = safeLocation,
                                         cost = eventCost.toDoubleOrNull() ?: 0.0,
-                                        description = description,
+                                        description = safeDescription,
                                         additionalParams = additionalParams
                                     )
 
@@ -852,6 +857,10 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                             isCheckInError = checkIn.isBefore(tripStart) || checkOut.isBefore(checkIn)
                             isCheckOutError = checkOut.isAfter(tripEnd) || checkOut.isBefore(checkIn)
                         } else {
+                            val safeName = eventName.ifBlank { "N/A" }
+                            val safeLocation = eventLocation.ifBlank { "N/A" }
+                            val safeDescription = description.ifBlank { "N/A" }
+
                             val additionalParams = mutableMapOf<String, Any>(
                                 "checkInDate" to checkIn,
                                 "checkOutDate" to checkOut,
@@ -862,9 +871,9 @@ class TripView(private val model: Model, private val trip: Trip) : Screen {
                             // call viewModel.modifyEvent
                             viewModel.modifyEvent(
                                 eventId = accommodation.id,
-                                name = eventName,
-                                description = description,
-                                location = eventLocation,
+                                name = safeName,
+                                description = safeDescription,
+                                location = safeLocation,
                                 cost = eventCost.toDoubleOrNull() ?: 0.0,
                                 additionalParams = additionalParams
                             )
