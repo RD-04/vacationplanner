@@ -8,10 +8,13 @@
     - Sharang Goel s4goel@uwaterloo.ca
     - Pranav Vyas p4vyas@uwaterloo.ca
     - Tyler Kowalski tkowalsk@uwaterloo.ca
-- [Screenshot of main window/screen](roam.png)
+- Screenshots of the app:
+    - [Screenshot of main window/screen](roam.png)
+    - [Screenshot of trip page](trip.jpg)
 - [toDoLinkToYoutube](https://google.com)
 - Acknowledgements
     - [Koog; used for AIAssistant](https://docs.koog.ai/)
+    - [Supabase SDK for Kotlin](https://supabase.com/docs/reference/kotlin/introduction)
 - Releases
     - [toDoLinkToRelease](https://google.com)
 
