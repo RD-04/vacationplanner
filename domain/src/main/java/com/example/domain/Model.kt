@@ -4,7 +4,11 @@ import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlin.collections.get
 
 class Model (
@@ -24,6 +28,9 @@ class Model (
     val externalUsers: MutableMap<UUID, String> = mutableMapOf()
 
     val dbModel = dbModel
+
+    // Scope for background work that should not block the UI (e.g. realtime subscriptions)
+    private val realtimeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val isAiEnabled: Boolean
     val aiAssistant: AIAssistant?
@@ -134,6 +141,8 @@ class Model (
 
     private suspend fun getUserData() {
         this.user.trips = dbModel.getTripsByUserId(this.user.id)
+        // Notify any attached views that the user's trip list has changed
+        notifySubscribers()
     }
 
     suspend fun initialize() {
@@ -159,14 +168,18 @@ class Model (
 //        return user.loggedIn
 
         return try {
-            val user = dbModel.signInUser(username, password)!!
+            val user = dbModel.signInUser(username, password) ?: return false
             this.user = user
-            getUserData()
-            ensureRealtimeUpdates()
-            println("Model: login successful for user ${user.id}")
 
+            // 1) Fetch the user's trips inline so Home has data immediately
+            getUserData()
+            // 2) Start realtime subscriptions in the background (see ensureRealtimeUpdates)
+            ensureRealtimeUpdates()
+
+            println("Model: login successful for user ${user.id}")
             user.loggedIn
         } catch (e: Exception) {
+            println("Model: login failed: ${e.message}")
             false
         }
 
@@ -174,13 +187,17 @@ class Model (
 
     suspend fun signUp(username: String, email: String, password: String): Boolean {
         return try {
-            val user = dbModel.signUpUser(username, email, password)!!
+            val user = dbModel.signUpUser(username, email, password) ?: return false
             this.user = user
+
+            // 1) Fetch initial data inline so the first screen after sign-up has trips
             getUserData()
+            // 2) Start realtime subscriptions in the background
             ensureRealtimeUpdates()
+
             println("Model: signUp successful for user ${user.id}")
 
-            return user.loggedIn
+            user.loggedIn
         } catch (e: Exception) {
             println("signUp Failed")
             println(e)
@@ -213,12 +230,18 @@ class Model (
 
     private suspend fun ensureRealtimeUpdates() {
         if (!realtimeSubscribed) {
-            try {
-                dbModel.subscribeToRealtimeUpdates(realtimeListener)
-                realtimeSubscribed = true
-                println("Model: subscribed to realtime updates")
-            } catch (e: Exception) {
-                println("Failed to subscribe to realtime updates: ${e.message}")
+            // Mark as subscribed immediately to avoid duplicate launches
+            realtimeSubscribed = true
+            // Launch the potentially expensive subscription setup off the main thread
+            realtimeScope.launch {
+                try {
+                    dbModel.subscribeToRealtimeUpdates(realtimeListener)
+                    println("Model: subscribed to realtime updates")
+                } catch (e: Exception) {
+                    println("Failed to subscribe to realtime updates: ${e.message}")
+                    // Allow retry on next call if this attempt failed
+                    realtimeSubscribed = false
+                }
             }
         }
     }
@@ -451,11 +474,22 @@ class Model (
         additionalParams: Map<String, Any> = emptyMap(),
         aiSuggested: Boolean = false
     ) {
-        // Validate trip ID exists
-        val trip = trips[tripId]
-
-//        val trip = dbModel.getTripById(tripId)
-
+        // Resolve trip from in-memory map, current user's trips, or DB so we don't crash
+        // when the trips cache hasn't been fully hydrated yet.
+        var trip = trips[tripId]
+        if (trip == null) {
+            trip = if (::user.isInitialized) {
+                user.trips.firstOrNull { it.id == tripId }
+            } else {
+                null
+            }
+        }
+        if (trip == null) {
+            trip = dbModel.getTripById(tripId)
+            if (trip != null) {
+                trips[tripId] = trip
+            }
+        }
         if (trip == null) {
             throw IllegalArgumentException("Trip with ID $tripId does not exist")
         }
@@ -465,6 +499,11 @@ class Model (
             throw IllegalArgumentException("Event with ID $eventId already exists")
         }
         
+        // Normalize basic string fields so domain validation doesn't crash on blanks
+        val safeName = name.ifBlank { "N/A" }
+        val safeDescription = description.ifBlank { "N/A" }
+        val safeLocation = location.ifBlank { "N/A" }
+        
         // Validate event source
         if (eventSource !in listOf("confirmed", "suggestion", "AI-suggested")) {
             throw IllegalArgumentException("Event source must be one of: confirmed, suggestion, AI-suggested")
@@ -473,16 +512,16 @@ class Model (
         // Create event based on type
         val event = when (type.lowercase()) {
             "accommodation" -> createAccommodationEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             "transport" -> createTransportEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             "activity" -> createActivityEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             "food" -> createFoodEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             else -> throw IllegalArgumentException("Invalid event type: $type. Must be one of: accommodation, transport, activity, food")
         }
@@ -815,6 +854,11 @@ class Model (
             throw IllegalArgumentException("Event with ID $eventId does not belong to trip $tripId")
         }
         
+        // Normalize basic string fields so updates with blank values don't violate domain invariants
+        val safeName = name.ifBlank { "N/A" }
+        val safeDescription = description.ifBlank { "N/A" }
+        val safeLocation = location.ifBlank { "N/A" }
+        
         // Validate event source
         if (eventSource !in listOf("confirmed", "suggestion", "AI-suggested")) {
             throw IllegalArgumentException("Event source must be one of: confirmed, suggestion, AI-suggested")
@@ -823,16 +867,16 @@ class Model (
         // Create new event based on existing event type
         val modifiedEvent = when (existingEvent) {
             is Accommodation -> modifyAccommodationEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             is Transport -> modifyTransportEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             is Activity -> modifyActivityEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             is Food -> modifyFoodEvent(
-                eventId, name, description, location, cost, isBooked, eventSource, additionalParams
+                eventId, safeName, safeDescription, safeLocation, cost, isBooked, eventSource, additionalParams
             )
             else -> throw IllegalArgumentException("Unknown event type")
         }

@@ -97,9 +97,15 @@ class LoginView(val model: Model): Screen {
                         isLoading = true
                         val success = viewModel.login()
                         if (success) {
-                            model.initialize()
+                            // Navigate to the Home screen as soon as authentication succeeds
                             isLoading = false
                             navigator.push(HomeView(model))
+
+                            // Perform heavier initialization (trips, events, etc.)
+                            // in the background so the UI doesn't wait on it.
+                            scope.launch {
+                                model.initialize()
+                            }
                         } else {
                             isLoading = false
                             Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()

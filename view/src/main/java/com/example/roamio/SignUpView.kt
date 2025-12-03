@@ -89,8 +89,13 @@ class SignUpView(val model: Model): Screen {
                 // Launch a coroutine to call the suspend function
                 scope.launch {
                     if (viewModel.signUp()) {
-                        model.initialize()
+                        // Navigate immediately after successful sign-up
                         navigator.push(HomeView(model))
+
+                        // Perform heavier initialization in the background
+                        scope.launch {
+                            model.initialize()
+                        }
                     } else {
                         Toast.makeText(context, "Invalid Username or Password", Toast.LENGTH_SHORT).show()
                     }
