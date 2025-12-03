@@ -45,7 +45,6 @@ import java.util.UUID
 
 /**
  * Supabase PostgreSQL repository implementation.
- *
  * Usage:
  * ```
  * val repository = DBRepository(
