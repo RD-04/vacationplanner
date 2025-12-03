@@ -218,15 +218,11 @@ fun TripList(
     onDeleteTrip: (Trip) -> Unit,
     model: Model,
 ) {
-    // In a real app, the image would come from the trip data.
-    // Here we just cycle through available drawables for demonstration.
-    val images = listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground, R.drawable.banner)
     LazyRow {
         itemsIndexed(trips) { index, trip ->
-            val imageRes = images[index % images.size]
             TripCard(
                 trip = trip,
-                imageResId = imageRes,
+                imageResId = R.drawable.tripwallpaper,
                 onClick = { onTripClick(trip) },
                 onEdit = { onEditTrip(trip) },
                 onDelete = { onDeleteTrip(trip) },
@@ -269,7 +265,9 @@ fun TripCard(
                     modifier = Modifier
                         .height(150.dp)
                         .fillMaxWidth(),
-                    contentScale = ContentScale.Crop
+                    // Use Fit so the full wallpaper is visible without aggressive cropping,
+                    // while keeping the same 150dp height for the card.
+                    contentScale = ContentScale.Fit
                 )
 
                 Column(modifier = Modifier.padding(16.dp)) {
