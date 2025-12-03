@@ -218,6 +218,9 @@ fun TripList(
     onDeleteTrip: (Trip) -> Unit,
     model: Model,
 ) {
+    // In a real app, the image would come from the trip data.
+    // Here we just cycle through available drawables for demonstration.
+    val images = listOf(R.drawable.tripwallpaper)
     LazyRow {
         itemsIndexed(trips) { index, trip ->
             TripCard(
